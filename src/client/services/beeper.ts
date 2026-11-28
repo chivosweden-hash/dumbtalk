@@ -180,6 +180,7 @@ export const beeperService: MessagingService = {
     return result.stickers || [];
   },
   async sendSticker(conversation, sticker) {
+    if (!sticker.path.startsWith('/api/sticker/')) throw new Error('Invalid DumbTalk sticker path');
     const response = await fetch(sticker.path, {
       headers: { authorization: `Bearer ${widgetToken()}` },
     });
@@ -187,8 +188,6 @@ export const beeperService: MessagingService = {
     const blob = await response.blob();
     await sendMedia(conversation, blob, 'sticker', 'sticker.webp');
   },
-  async listStickers(): Promise<UniversalSticker[]> { return []; },
-  async sendSticker() { throw new Error('Stickers are not supported by this Beeper integration yet'); },
   async editMessage() { throw new Error('Editing messages is not supported by this Beeper integration yet'); },
   async deleteMessage() { throw new Error('Deleting messages is not supported by this Beeper integration yet'); },
   async pinMessage() { throw new Error('Pins are not supported by this Beeper integration yet'); },
