@@ -150,7 +150,7 @@ export class BeeperService {
       return {
         id: String(attachment?.id || `${message.id}:${index}`),
         kind: attachmentKind(attachment),
-        path: mediaURL ? `/api/services/beeper/attachment?url=${encodeURIComponent(mediaURL)}` : undefined,
+        path: mediaURL ? `/api/services/beeper/attachment?url=${encodeURIComponent(mediaURL)}&mimeType=${encodeURIComponent(attachment?.mimeType || "")}` : undefined,
         contentType: attachment?.mimeType || undefined,
         filename: attachment?.fileName || undefined,
         size: attachment?.fileSize || undefined,
@@ -208,7 +208,7 @@ export class BeeperService {
     };
   }
 
-  async serveAttachment(res, source, json) {
+  async serveAttachment(res, source, mimeTypeHint, json) {
     const mediaURL = safeMediaURL(source);
     if (!mediaURL) return json(res, 400, { error: "Invalid Beeper media URL" });
     if (!this.isConfigured()) return json(res, 503, { error: "Beeper API is not configured" });
@@ -225,7 +225,11 @@ export class BeeperService {
       if (!response.ok || !response.body) {
         return json(res, response.status === 404 ? 404 : 502, { error: "Beeper media is unavailable" });
       }
-      const contentType = response.headers.get("content-type") || "application/octet-stream";
+      let contentType = response.headers.get("content-type") || "application/octet-stream";
+      const mimeType = String(mimeTypeHint || "").trim().toLowerCase();
+      if (contentType === "application/octet-stream" && /^(image|video)\/[a-z0-9.+-]+$/.test(mimeType)) {
+        contentType = mimeType;
+      }
       if (!/^(image|video)\//i.test(contentType)) {
         return json(res, 415, { error: "Unsupported Beeper media type" });
       }
@@ -245,9 +249,6 @@ export class BeeperService {
   }
 
   async handle(req, res, url, { body, json }) {
-    if (url.pathname === "/api/services/beeper/attachment" && req.method === "GET") {
-      return this.serveAttachment(res, url.searchParams.get("url"), json);
-    }
     if (url.pathname === "/api/services/beeper/status" && req.method === "GET") {
       return json(res, 200, await this.statusPayload());
     }
@@ -263,6 +264,14 @@ export class BeeperService {
       return json(res, 200, { enabled: false });
     }
     if (!this.enabled) return json(res, 409, { error: "Beeper is disabled in DumbTalk" });
+    if (url.pathname === "/api/services/beeper/attachment" && req.method === "GET") {
+      return this.serveAttachment(
+        res,
+        url.searchParams.get("url"),
+        url.searchParams.get("mimeType"),
+        json,
+      );
+    }
     if (url.pathname === "/api/services/beeper/conversations" && req.method === "GET") {
       const archived = url.searchParams.get("archived") === "true";
       const chats = await this.listChats(archived);
