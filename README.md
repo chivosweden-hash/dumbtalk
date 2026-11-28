@@ -191,4 +191,4 @@ Commits to `main` are tested and published for AMD64 and ARM64 as
 
 ## Beeper
 
-See [docs/beeper.md](docs/beeper.md) to connect an existing private Beeper Server to the shared inbox. The initial adapter defaults to Instagram to prevent duplicate Signal, WhatsApp, and Telegram chats.
+See [docs/beeper.md](docs/beeper.md) to connect an existing private Beeper Server to the shared inbox. The initial adapter defaults to Discord, Instagram, and Snapchat; it excludes WhatsApp and Telegram to prevent duplicates.
