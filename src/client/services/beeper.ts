@@ -16,7 +16,7 @@ import type {
 const ROOT = '/api/services/beeper';
 const cursors = new Map<string, string>();
 
-type BeeperStatus = ServiceStatus & { configured: boolean };
+type BeeperStatus = ServiceStatus & { configured: boolean; accountsAvailable?: boolean };
 type BeeperMessagePage = MessagePage & { cursor?: string | null };
 
 function chatId(conversation: UniversalConversation) {
@@ -47,7 +47,7 @@ export const beeperService: MessagingService = {
         'Add BEEPER_API_URL and BEEPER_ACCESS_TOKEN to DumbTalk’s .env file, then restart the container. Keep the Beeper API private.',
       );
     }
-    if (!status.connected) {
+    if (!status.accountsAvailable) {
       return info(
         'Add an Instagram account to Beeper',
         status.accountLabel || 'Connect Instagram to the Beeper Server first, then reopen this screen.',
