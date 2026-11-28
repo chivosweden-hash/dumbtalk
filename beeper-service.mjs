@@ -2,6 +2,35 @@ import { Readable } from "node:stream";
 
 const DEFAULT_NETWORKS = ["discord", "instagram"];
 
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+function readLimitedBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let exceeded = false;
+    req.on("data", chunk => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        exceeded = true;
+        chunks.length = 0;
+      } else if (!exceeded) {
+        chunks.push(chunk);
+      }
+    });
+    req.on("end", () => {
+      if (exceeded) {
+        const error = new Error("Images must be 50 MB or smaller");
+        error.status = 413;
+        reject(error);
+      } else {
+        resolve(Buffer.concat(chunks));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
 function normalizeNetwork(value) {
   return String(value || "").trim().toLowerCase().replace(/[ _-]+/g, "");
 }
@@ -208,6 +237,68 @@ export class BeeperService {
     };
   }
 
+  async sendAttachment(req, url, json) {
+    const chatId = String(url.searchParams.get("chatId") || "").trim();
+    const filename = String(url.searchParams.get("filename") || "image").replace(/[\\/\\r\\n"]/g, "_").slice(0, 255);
+    const caption = String(url.searchParams.get("caption") || "").slice(0, 4000);
+    const contentType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    if (!chatId || chatId.length > 500) return json(res, 400, { error: "Invalid Beeper chat" });
+    if (!contentType.startsWith("image/")) return json(res, 415, { error: "Choose an image to send" });
+    if (!this.isConfigured()) return json(res, 503, { error: "Beeper API is not configured" });
+
+    let bytes;
+    try {
+      bytes = await readLimitedBody(req, MAX_UPLOAD_BYTES);
+    } catch (error) {
+      if (error.status === 413) return json(res, 413, { error: error.message });
+      throw error;
+    }
+    if (!bytes.length) return json(res, 400, { error: "The selected image is empty" });
+
+    const safeName = filename || "image";
+    const form = new FormData();
+    form.append("file", new Blob([bytes], { type: contentType }), safeName);
+    form.append("fileName", safeName);
+    form.append("mimeType", contentType);
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 120_000);
+      let uploadResponse;
+      try {
+        uploadResponse = await fetch(new URL("/v1/assets/upload", this.baseUrl), {
+          method: "POST",
+          headers: { authorization: `Bearer ${this.accessToken}` },
+          body: form,
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+      const upload = await uploadResponse.json().catch(() => ({}));
+      if (!uploadResponse.ok || !upload.uploadID) {
+        return json(res, 502, { error: `Beeper image upload failed (HTTP ${uploadResponse.status})` });
+      }
+
+      const message = await this.request(`/v1/chats/${encodeURIComponent(chatId)}/messages`, {
+        method: "POST",
+        body: JSON.stringify({
+          attachment: {
+            uploadID: upload.uploadID,
+            fileName: upload.fileName || safeName,
+            mimeType: upload.mimeType || contentType,
+            type: "image",
+            ...(upload.width || upload.height ? { size: { width: upload.width || 0, height: upload.height || 0 } } : {}),
+          },
+          ...(caption.trim() ? { text: caption.trim() } : {}),
+        }),
+      });
+      return json(res, 200, { message });
+    } catch (error) {
+      return json(res, error.status || 502, { error: error.message || "Beeper could not send the image" });
+    }
+  }
+
   async serveAttachment(res, source, mimeTypeHint, json) {
     const mediaURL = safeMediaURL(source);
     if (!mediaURL) return json(res, 400, { error: "Invalid Beeper media URL" });
@@ -264,6 +355,9 @@ export class BeeperService {
       return json(res, 200, { enabled: false });
     }
     if (!this.enabled) return json(res, 409, { error: "Beeper is disabled in DumbTalk" });
+    if (url.pathname === "/api/services/beeper/attachment/send" && req.method === "POST") {
+      return this.sendAttachment(req, url, json);
+    }
     if (url.pathname === "/api/services/beeper/attachment" && req.method === "GET") {
       return this.serveAttachment(
         res,
