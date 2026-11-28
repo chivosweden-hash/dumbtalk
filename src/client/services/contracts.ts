@@ -1,4 +1,4 @@
-export type ServiceId = 'signal' | 'telegram' | 'whatsapp';
+export type ServiceId = 'signal' | 'telegram' | 'whatsapp' | 'beeper';
 
 export type ServiceStatus = {
 	id: ServiceId;
@@ -6,6 +6,8 @@ export type ServiceStatus = {
 	connected: boolean;
 	ready: boolean;
 	accountLabel?: string;
+	configured?: boolean;
+	error?: string;
 };
 
 export type ServiceSetupStep =
@@ -39,6 +41,11 @@ export type ServiceSetupStep =
 			field: 'phone' | 'code' | 'password' | 'api-id' | 'api-hash';
 			placeholder?: string;
 			hint?: string;
+	  }
+	| {
+			kind: 'info';
+			title: string;
+			instructions: string;
 	  }
 	| {
 			kind: 'complete';
