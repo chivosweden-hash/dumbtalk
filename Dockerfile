@@ -57,6 +57,7 @@ COPY server.mjs ./
 COPY push-service.mjs ./
 COPY telegram-service.mjs ./
 COPY whatsapp-service.mjs ./
+COPY beeper-service.mjs ./
 COPY signal-cli-updater.mjs ./
 COPY scripts ./scripts
 COPY --from=client-build /build/public-next ./public
