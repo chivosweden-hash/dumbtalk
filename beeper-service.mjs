@@ -239,23 +239,32 @@ export class BeeperService {
 
   async sendAttachment(req, res, url, json) {
     const chatId = String(url.searchParams.get("chatId") || "").trim();
-    const filename = String(url.searchParams.get("filename") || "image").replaceAll("/", "_").replaceAll(String.fromCharCode(92), "_").replaceAll(String.fromCharCode(13), "_").replaceAll(String.fromCharCode(10), "_").replaceAll('"', "_").slice(0, 255);
+    const type = String(url.searchParams.get("type") || "image");
+    const filename = String(url.searchParams.get("filename") || (type === "voice-note" ? "voice-note.webm" : type === "sticker" ? "sticker.webp" : "image"))
+      .replaceAll("/", "_").replaceAll(String.fromCharCode(92), "_").replaceAll(String.fromCharCode(13), "_").replaceAll(String.fromCharCode(10), "_").replaceAll('"', "_").slice(0, 255);
     const caption = String(url.searchParams.get("caption") || "").slice(0, 4000);
     const contentType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    const validImage = contentType.startsWith("image/") && /^[a-z0-9.+-]+$/.test(contentType.slice(6));
+    const validAudio = contentType.startsWith("audio/") && /^[a-z0-9.+-]+$/.test(contentType.slice(6));
     if (!chatId || chatId.length > 500) return json(res, 400, { error: "Invalid Beeper chat" });
-    if (!contentType.startsWith("image/") || !/^[a-z0-9.+-]+$/.test(contentType.slice(6))) return json(res, 415, { error: "Choose an image to send" });
+    if (!["image", "voice-note", "sticker"].includes(type)) return json(res, 400, { error: "Unsupported attachment type" });
+    if ((type === "voice-note" && !validAudio) || (type !== "voice-note" && !validImage)) {
+      return json(res, 415, { error: type === "voice-note" ? "Choose an audio recording" : "Choose an image to send" });
+    }
     if (!this.isConfigured()) return json(res, 503, { error: "Beeper API is not configured" });
 
     let bytes;
     try {
-      bytes = await readLimitedBody(req, MAX_UPLOAD_BYTES);
+      bytes = await readLimitedBody(req, type === "voice-note" ? 12 * 1024 * 1024 : MAX_UPLOAD_BYTES);
     } catch (error) {
-      if (error.status === 413) return json(res, 413, { error: error.message });
+      if (error.status === 413) {
+        return json(res, 413, { error: type === "voice-note" ? "Voice note is too large (12 MB maximum)" : error.message });
+      }
       throw error;
     }
-    if (!bytes.length) return json(res, 400, { error: "The selected image is empty" });
+    if (!bytes.length) return json(res, 400, { error: "The selected media is empty" });
 
-    const safeName = filename || "image";
+    const safeName = filename || (type === "voice-note" ? "voice-note.webm" : type === "sticker" ? "sticker.webp" : "image");
     const form = new FormData();
     form.append("file", new Blob([bytes], { type: contentType }), safeName);
     form.append("fileName", safeName);
@@ -277,25 +286,26 @@ export class BeeperService {
       }
       const upload = await uploadResponse.json().catch(() => ({}));
       if (!uploadResponse.ok || !upload.uploadID) {
-        return json(res, 502, { error: `Beeper image upload failed (HTTP ${uploadResponse.status})` });
+        return json(res, 502, { error: `Beeper upload failed (HTTP ${uploadResponse.status})` });
       }
 
+      const attachment = {
+        uploadID: upload.uploadID,
+        fileName: upload.fileName || safeName,
+        mimeType: upload.mimeType || contentType,
+        type,
+        ...(upload.width || upload.height ? { size: { width: upload.width || 0, height: upload.height || 0 } } : {}),
+      };
       const message = await this.request(`/v1/chats/${encodeURIComponent(chatId)}/messages`, {
         method: "POST",
         body: JSON.stringify({
-          attachment: {
-            uploadID: upload.uploadID,
-            fileName: upload.fileName || safeName,
-            mimeType: upload.mimeType || contentType,
-            type: "image",
-            ...(upload.width || upload.height ? { size: { width: upload.width || 0, height: upload.height || 0 } } : {}),
-          },
+          attachment,
           ...(caption.trim() ? { text: caption.trim() } : {}),
         }),
       });
       return json(res, 200, { message });
     } catch (error) {
-      return json(res, error.status || 502, { error: error.message || "Beeper could not send the image" });
+      return json(res, error.status || 502, { error: error.message || "Beeper could not send the attachment" });
     }
   }
 
