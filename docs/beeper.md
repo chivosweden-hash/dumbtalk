@@ -4,7 +4,7 @@ DumbTalk uses the Beeper Client API for an existing Beeper Server. Beeper sign-i
 
 ## Scope
 
-The initial integration shows Instagram conversations from Beeper in the shared DumbTalk inbox and supports reading, marking read, and sending text replies. The default network filter is Discord, Instagram, and Snapchat, which are not connected directly in your current DumbTalk setup. WhatsApp and Telegram are excluded to avoid duplicates. Google Messages is also excluded for now because its account may contain SMS as well as RCS. To add other networks, set `BEEPER_NETWORKS` to a comma-separated list of Beeper network names. Use `*` only if you want every network from Beeper, including networks already connected directly to DumbTalk.
+The initial integration shows Instagram conversations from Beeper in the shared DumbTalk inbox and supports reading, marking read, and sending text replies. The default network filter is Discord and Instagram. WhatsApp and Telegram are excluded to avoid duplicates. Google Messages is also excluded for now because its account may contain SMS as well as RCS. Snapchat is not listed in the current Beeper CLI network list; confirm it appears in `beeper bridges list` before adding it to `BEEPER_NETWORKS`. To add other networks, set `BEEPER_NETWORKS` to a comma-separated list of Beeper network names. Use `*` only if you want every network from Beeper, including networks already connected directly to DumbTalk.
 
 ## Configure Beeper
 
