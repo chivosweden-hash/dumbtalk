@@ -1,4 +1,4 @@
-const DEFAULT_NETWORKS = ["instagram"];
+const DEFAULT_NETWORKS = ["discord", "instagram", "snapchat"];
 
 function normalizeNetwork(value) {
   return String(value || "").trim().toLowerCase().replace(/[ _-]+/g, "");
