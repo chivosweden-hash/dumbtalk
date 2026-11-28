@@ -187,3 +187,8 @@ See [service adapter notes](docs/service-adapters.md) for the internal service c
 Commits to `main` are tested and published for AMD64 and ARM64 as
 [`samtate96/dumbtalk:latest`](https://hub.docker.com/r/samtate96/dumbtalk). The repository must define
 `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` GitHub Actions secrets.
+
+
+## Beeper
+
+See [docs/beeper.md](docs/beeper.md) to connect an existing private Beeper Server to the shared inbox. The initial adapter defaults to Instagram to prevent duplicate Signal, WhatsApp, and Telegram chats.
