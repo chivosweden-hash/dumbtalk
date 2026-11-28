@@ -49,15 +49,15 @@ export const beeperService: MessagingService = {
     }
     if (!status.accountsAvailable) {
       return info(
-        'Add an Instagram account to Beeper',
-        status.accountLabel || 'Connect Instagram to the Beeper Server first, then reopen this screen.',
+        'Add supported accounts to Beeper',
+        status.accountLabel || 'Connect the selected networks to the Beeper Server first, then reopen this screen.',
       );
     }
     await api(`${ROOT}/enable`, { method: 'POST', body: JSON.stringify({}) });
     return {
       kind: 'complete',
       title: 'Beeper enabled',
-      instructions: 'Instagram chats from Beeper will appear in the DumbTalk inbox.',
+      instructions: 'Selected Beeper chats will appear in the DumbTalk inbox.',
     };
   },
 
