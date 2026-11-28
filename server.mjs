@@ -8,6 +8,7 @@ import QRCode from "qrcode";
 import { prepareSignalCli, rollBackSignalCli } from "./signal-cli-updater.mjs";
 import { TelegramService } from "./telegram-service.mjs";
 import { WhatsAppService } from "./whatsapp-service.mjs";
+import { BeeperService } from "./beeper-service.mjs";
 import { createPushService } from "./push-service.mjs";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -75,6 +76,10 @@ const whatsapp = new WhatsAppService({
   dataDir: DATA_DIR,
   log: (message, extra) => console.log(`[dumbtalk] ${message}`, extra || ""),
   onIncoming: details => push.notifyIncoming(details),
+});
+const beeper = new BeeperService({
+  enabled: appConfig.beeperEnabled !== false,
+  persistEnabled: async enabled => { appConfig.beeperEnabled = enabled; await persistConfig(); },
 });
 
 function versionAtLeast(version, minimum) {
@@ -678,6 +683,9 @@ async function api(req, res, url) {
     return json(res, 200, await push.sendNow({ test: true, deviceId: (await body(req)).deviceId }));
   }
 
+  if (url.pathname.startsWith("/api/services/beeper")) {
+    return beeper.handle(req, res, url, { body, json });
+  }
   if (url.pathname.startsWith("/api/services/telegram")) {
     return telegram.handle(req, res, url, { body, json });
   }
