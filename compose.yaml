@@ -18,7 +18,7 @@ services:
       WACLI_SYNC_MAX_DB_SIZE: ${WACLI_SYNC_MAX_DB_SIZE:-1GB}
       BEEPER_API_URL: ${BEEPER_API_URL:-}
       BEEPER_ACCESS_TOKEN: ${BEEPER_ACCESS_TOKEN:-}
-      BEEPER_NETWORKS: ${BEEPER_NETWORKS:-Instagram}
+      BEEPER_NETWORKS: ${BEEPER_NETWORKS:-Discord,Instagram,Snapchat}
     volumes:
       - ./data:/data
     ports:
