@@ -23,7 +23,15 @@ BEEPER_NETWORKS=Discord,Instagram,Snapchat
 
 ## Build this fork
 
-This feature branch uses a local image build. On the VPS, use this fork's `feature/beeper-adapter` branch in the existing DumbTalk checkout. Keep its existing `./data` directory so linked sessions and messages remain available. Then run:
+This feature branch uses a local image build. On the VPS, keep the existing DumbTalk checkout and its `./data` directory so linked sessions and messages remain available. If that checkout currently points at the upstream repository, switch its remote to your fork and check out the feature branch:
+
+```sh
+git remote set-url origin https://github.com/chivosweden-hash/dumbtalk.git
+git fetch origin
+git checkout feature/beeper-adapter
+```
+
+Then run:
 
 ```sh
 docker compose up -d --build
