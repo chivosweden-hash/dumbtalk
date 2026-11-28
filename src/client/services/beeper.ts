@@ -1,4 +1,4 @@
-import { api } from '../api/client';
+import { api, widgetToken } from '../api/client';
 import type {
   ConversationPage,
   MessagePage,
@@ -152,7 +152,23 @@ export const beeperService: MessagingService = {
 
   async updateSettings(settings) { return settings; },
 
-  async sendAttachment() { throw new Error('Attachments are not supported by this Beeper integration yet'); },
+  async sendAttachment(conversation, file, caption = '') {
+    const query = new URLSearchParams({
+      chatId: chatId(conversation),
+      filename: file.name,
+      caption,
+    });
+    const response = await fetch(`${ROOT}/attachment/send?${query}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${widgetToken()}`,
+        'content-type': file.type || 'application/octet-stream',
+      },
+      body: file,
+    });
+    const result = await response.json().catch(() => ({})) as { error?: string };
+    if (!response.ok) throw new Error(result.error || `Image upload failed (${response.status})`);
+  },
   async forwardMessage() { throw new Error('Forwarding is not supported by this Beeper integration yet'); },
   async listStickers(): Promise<UniversalSticker[]> { return []; },
   async sendSticker() { throw new Error('Stickers are not supported by this Beeper integration yet'); },
@@ -177,7 +193,7 @@ export const beeperService: MessagingService = {
       search: false,
       compose: false,
       settings: false,
-      attachments: false,
+      attachments: true,
       forwarding: false,
       stickers: false,
       muting: false,
