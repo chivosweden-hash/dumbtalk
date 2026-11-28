@@ -31,6 +31,25 @@ function info(title: string, instructions: string): ServiceSetupStep {
   return { kind: 'info', title, instructions };
 }
 
+async function sendMedia(conversation: UniversalConversation, blob: Blob, type: 'image' | 'voice-note' | 'sticker', filename: string, caption = '') {
+  const query = new URLSearchParams({
+    chatId: chatId(conversation),
+    filename,
+    caption,
+    type,
+  });
+  const response = await fetch(`${ROOT}/attachment/send?${query}`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${widgetToken()}`,
+      'content-type': blob.type || (type === 'voice-note' ? 'audio/webm' : 'image/webp'),
+    },
+    body: blob,
+  });
+  const result = await response.json().catch(() => ({})) as { error?: string };
+  if (!response.ok) throw new Error(result.error || `Beeper upload failed (${response.status})`);
+}
+
 export const beeperService: MessagingService = {
   id: 'beeper',
   label: 'Beeper',
@@ -153,23 +172,21 @@ export const beeperService: MessagingService = {
   async updateSettings(settings) { return settings; },
 
   async sendAttachment(conversation, file, caption = '') {
-    const query = new URLSearchParams({
-      chatId: chatId(conversation),
-      filename: file.name,
-      caption,
-    });
-    const response = await fetch(`${ROOT}/attachment/send?${query}`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${widgetToken()}`,
-        'content-type': file.type || 'application/octet-stream',
-      },
-      body: file,
-    });
-    const result = await response.json().catch(() => ({})) as { error?: string };
-    if (!response.ok) throw new Error(result.error || `Image upload failed (${response.status})`);
+    await sendMedia(conversation, file, 'image', file.name || 'image', caption);
   },
   async forwardMessage() { throw new Error('Forwarding is not supported by this Beeper integration yet'); },
+  async listStickers(): Promise<UniversalSticker[]> {
+    const result = await api<{ stickers: UniversalSticker[] }>('/api/stickers');
+    return result.stickers || [];
+  },
+  async sendSticker(conversation, sticker) {
+    const response = await fetch(sticker.path, {
+      headers: { authorization: `Bearer ${widgetToken()}` },
+    });
+    if (!response.ok) throw new Error('Could not load this sticker from DumbTalk');
+    const blob = await response.blob();
+    await sendMedia(conversation, blob, 'sticker', 'sticker.webp');
+  },
   async listStickers(): Promise<UniversalSticker[]> { return []; },
   async sendSticker() { throw new Error('Stickers are not supported by this Beeper integration yet'); },
   async editMessage() { throw new Error('Editing messages is not supported by this Beeper integration yet'); },
@@ -183,7 +200,7 @@ export const beeperService: MessagingService = {
       deletes: false,
       pins: false,
       polls: false,
-      voiceNotes: false,
+      voiceNotes: true,
       viewOnce: false,
       groups: false,
       identities: false,
@@ -195,13 +212,17 @@ export const beeperService: MessagingService = {
       settings: false,
       attachments: true,
       forwarding: false,
-      stickers: false,
+      stickers: true,
       muting: false,
     };
   },
 
   async listPinnedMessages(): Promise<UniversalMessage[]> { return []; },
-  async sendVoiceNote() { throw new Error('Voice notes are not supported by this Beeper integration yet'); },
+  async sendVoiceNote(conversation, recording) {
+    const mimeType = recording.type || 'audio/webm';
+    const extension = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'm4a' : mimeType.includes('mpeg') ? 'mp3' : 'webm';
+    await sendMedia(conversation, recording, 'voice-note', `voice-note.${extension}`);
+  },
   async createPoll() { throw new Error('Polls are not supported by this Beeper integration yet'); },
   async votePoll() { throw new Error('Polls are not supported by this Beeper integration yet'); },
   async closePoll() { throw new Error('Polls are not supported by this Beeper integration yet'); },
