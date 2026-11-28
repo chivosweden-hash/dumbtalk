@@ -237,7 +237,7 @@ export class BeeperService {
     };
   }
 
-  async sendAttachment(req, url, json) {
+  async sendAttachment(req, res, url, json) {
     const chatId = String(url.searchParams.get("chatId") || "").trim();
     const filename = String(url.searchParams.get("filename") || "image").replace(/[\\/\\r\\n"]/g, "_").slice(0, 255);
     const caption = String(url.searchParams.get("caption") || "").slice(0, 4000);
@@ -356,7 +356,7 @@ export class BeeperService {
     }
     if (!this.enabled) return json(res, 409, { error: "Beeper is disabled in DumbTalk" });
     if (url.pathname === "/api/services/beeper/attachment/send" && req.method === "POST") {
-      return this.sendAttachment(req, url, json);
+      return this.sendAttachment(req, res, url, json);
     }
     if (url.pathname === "/api/services/beeper/attachment" && req.method === "GET") {
       return this.serveAttachment(
