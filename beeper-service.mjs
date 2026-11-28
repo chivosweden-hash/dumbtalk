@@ -1,3 +1,5 @@
+import { Readable } from "node:stream";
+
 const DEFAULT_NETWORKS = ["discord", "instagram"];
 
 function normalizeNetwork(value) {
@@ -16,6 +18,28 @@ function timestamp(value) {
   if (Number.isFinite(number) && number > 0) return number < 10_000_000_000 ? number * 1000 : number;
   const parsed = Date.parse(String(value || ""));
   return Number.isFinite(parsed) ? parsed : Date.now();
+}
+
+function safeMediaURL(value) {
+  const source = String(value || "").trim();
+  if (!source || source.length > 4096) return "";
+  try {
+    const parsed = new URL(source);
+    if (!["mxc:", "localmxc:"].includes(parsed.protocol)) return "";
+    if (!parsed.hostname || !parsed.pathname || parsed.pathname === "/" || parsed.username || parsed.password || parsed.search || parsed.hash) return "";
+    return source;
+  } catch {
+    return "";
+  }
+}
+
+function attachmentKind(attachment) {
+  const type = String(attachment?.type || "").toLowerCase();
+  const mimeType = String(attachment?.mimeType || "").toLowerCase();
+  if (type === "img" || type === "image" || mimeType.startsWith("image/")) return "image";
+  if (type === "video" || mimeType.startsWith("video/")) return "video";
+  if (type === "audio" || mimeType.startsWith("audio/")) return "audio";
+  return "file";
 }
 
 export class BeeperService {
@@ -121,15 +145,28 @@ export class BeeperService {
   }
 
   mapMessage(message, chatId) {
-    const hasAttachments = Array.isArray(message.attachments) && message.attachments.length > 0;
+    const attachments = (Array.isArray(message.attachments) ? message.attachments : []).map((attachment, index) => {
+      const mediaURL = safeMediaURL(attachment?.id) || safeMediaURL(attachment?.srcURL);
+      return {
+        id: String(attachment?.id || `${message.id}:${index}`),
+        kind: attachmentKind(attachment),
+        path: mediaURL ? `/api/services/beeper/attachment?url=${encodeURIComponent(mediaURL)}` : undefined,
+        contentType: attachment?.mimeType || undefined,
+        filename: attachment?.fileName || undefined,
+        size: attachment?.fileSize || undefined,
+        width: attachment?.size?.width,
+        height: attachment?.size?.height,
+        caption: typeof message.text === "string" && message.text ? message.text : undefined,
+      };
+    });
     return {
       id: String(message.id),
       conversationId: `beeper:${chatId}`,
       sentAt: timestamp(message.timestamp),
       direction: message.isSender ? "outgoing" : "incoming",
       sender: message.senderName || undefined,
-      text: typeof message.text === "string" && message.text ? message.text : hasAttachments ? "Attachment" : "",
-      attachments: [],
+      text: typeof message.text === "string" ? message.text : "",
+      attachments,
       reactions: (message.reactions || []).map(reaction => ({
         emoji: reaction.reactionKey || "",
         author: reaction.participantID || "Beeper user",
@@ -171,7 +208,46 @@ export class BeeperService {
     };
   }
 
+  async serveAttachment(res, source, json) {
+    const mediaURL = safeMediaURL(source);
+    if (!mediaURL) return json(res, 400, { error: "Invalid Beeper media URL" });
+    if (!this.isConfigured()) return json(res, 503, { error: "Beeper API is not configured" });
+
+    const target = new URL("/v1/assets/serve", this.baseUrl);
+    target.searchParams.set("url", mediaURL);
+    try {
+      const response = await fetch(target, {
+        headers: {
+          authorization: `Bearer ${this.accessToken}`,
+          accept: "application/octet-stream",
+        },
+      });
+      if (!response.ok || !response.body) {
+        return json(res, response.status === 404 ? 404 : 502, { error: "Beeper media is unavailable" });
+      }
+      const contentType = response.headers.get("content-type") || "application/octet-stream";
+      if (!/^(image|video)\//i.test(contentType)) {
+        return json(res, 415, { error: "Unsupported Beeper media type" });
+      }
+      const headers = {
+        "content-type": contentType,
+        "cache-control": "private, max-age=300",
+        "x-content-type-options": "nosniff",
+      };
+      const length = response.headers.get("content-length");
+      if (length) headers["content-length"] = length;
+      res.writeHead(200, headers);
+      Readable.fromWeb(response.body).pipe(res);
+    } catch {
+      if (!res.headersSent) return json(res, 502, { error: "Beeper media could not be loaded" });
+      res.destroy();
+    }
+  }
+
   async handle(req, res, url, { body, json }) {
+    if (url.pathname === "/api/services/beeper/attachment" && req.method === "GET") {
+      return this.serveAttachment(res, url.searchParams.get("url"), json);
+    }
     if (url.pathname === "/api/services/beeper/status" && req.method === "GET") {
       return json(res, 200, await this.statusPayload());
     }
