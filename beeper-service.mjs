@@ -79,20 +79,23 @@ export class BeeperService {
 
   async statusPayload() {
     if (!this.isConfigured()) {
-      return { ready: true, connected: false, configured: false, accountLabel: "Needs VPS setup" };
+      return { id: "beeper", label: "Beeper", ready: true, connected: false, configured: false, accountsAvailable: false, accountLabel: "Needs VPS setup" };
     }
     try {
       const accounts = await this.accounts();
       return {
+        id: "beeper",
+        label: "Beeper",
         ready: true,
         connected: this.enabled && accounts.length > 0,
         configured: true,
+        accountsAvailable: accounts.length > 0,
         accountLabel: accounts.length
           ? accounts.map(account => account.network || account.bridge?.provider || account.accountID).join(", ")
           : `No ${[...this.networks].join(", ")} account`,
       };
     } catch (error) {
-      return { ready: false, connected: false, configured: true, error: error.message };
+      return { id: "beeper", label: "Beeper", ready: false, connected: false, configured: true, accountsAvailable: false, error: error.message };
     }
   }
 
@@ -118,26 +121,15 @@ export class BeeperService {
   }
 
   mapMessage(message, chatId) {
-    const attachments = (message.attachments || []).map((attachment, index) => ({
-      id: attachment.id || String(index),
-      kind: attachment.type === "img" ? "image"
-        : attachment.type === "video" ? "video"
-          : attachment.type === "audio" ? "audio" : "file",
-      contentType: attachment.mimeType,
-      filename: attachment.fileName,
-      size: attachment.fileSize,
-      width: attachment.size?.width,
-      height: attachment.size?.height,
-      path: attachment.srcURL,
-    }));
+    const hasAttachments = Array.isArray(message.attachments) && message.attachments.length > 0;
     return {
       id: String(message.id),
       conversationId: `beeper:${chatId}`,
       sentAt: timestamp(message.timestamp),
       direction: message.isSender ? "outgoing" : "incoming",
       sender: message.senderName || undefined,
-      text: typeof message.text === "string" ? message.text : "",
-      attachments,
+      text: typeof message.text === "string" && message.text ? message.text : hasAttachments ? "Attachment" : "",
+      attachments: [],
       reactions: (message.reactions || []).map(reaction => ({
         emoji: reaction.reactionKey || "",
         author: reaction.participantID || "Beeper user",
