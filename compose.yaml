@@ -1,7 +1,8 @@
 services:
   cloudphone-signal:
-    image: samtate96/dumbtalk:latest
-    pull_policy: always
+    image: dumbtalk-beeper:local
+    build: .
+    pull_policy: build
     container_name: cloudphone-signal
     restart: unless-stopped
     environment:
