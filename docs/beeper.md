@@ -11,7 +11,7 @@ The initial integration shows Instagram conversations from Beeper in the shared 
 1. Install and authorize a Beeper Server on a Linux host. Beeper documents the headless server setup with `beeper setup --server --install`; add Instagram with `beeper accounts add`.
 2. Make the Beeper Client API reachable from the DumbTalk container over a private connection. The API normally listens on `127.0.0.1:23373`, so a container cannot necessarily reach that loopback address. Keep port 23373 off the public internet; use a private Docker network or a restricted private tunnel/proxy.
 3. Create an API access token using Beeper's authentication instructions. Do not put the token in the CloudPhone widget URL or browser code.
-4. Set the following in the server's `.env` file:
+4. Set the following in the server's `.env` file and restrict it to the server owner (for example, `chmod 600 .env`):
 
 ```dotenv
 BEEPER_API_URL=http://beeper-server:23373
@@ -23,7 +23,7 @@ BEEPER_NETWORKS=Instagram
 
 ## Build this fork
 
-This feature branch uses a local image build. On the VPS, check out the fork's `feature/beeper-adapter` branch, then run:
+This feature branch uses a local image build. On the VPS, use this fork's `feature/beeper-adapter` branch in the existing DumbTalk checkout. Keep its existing `./data` directory so linked sessions and messages remain available. Then run:
 
 ```sh
 docker compose up -d --build
