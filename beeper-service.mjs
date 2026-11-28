@@ -239,11 +239,11 @@ export class BeeperService {
 
   async sendAttachment(req, res, url, json) {
     const chatId = String(url.searchParams.get("chatId") || "").trim();
-    const filename = String(url.searchParams.get("filename") || "image").replace(/[\\/\\r\\n"]/g, "_").slice(0, 255);
+    const filename = String(url.searchParams.get("filename") || "image").replaceAll("/", "_").replaceAll(String.fromCharCode(92), "_").replaceAll(String.fromCharCode(13), "_").replaceAll(String.fromCharCode(10), "_").replaceAll('"', "_").slice(0, 255);
     const caption = String(url.searchParams.get("caption") || "").slice(0, 4000);
     const contentType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
     if (!chatId || chatId.length > 500) return json(res, 400, { error: "Invalid Beeper chat" });
-    if (!contentType.startsWith("image/")) return json(res, 415, { error: "Choose an image to send" });
+    if (!/^image\\/[a-z0-9.+-]+$/.test(contentType)) return json(res, 415, { error: "Choose an image to send" });
     if (!this.isConfigured()) return json(res, 503, { error: "Beeper API is not configured" });
 
     let bytes;
