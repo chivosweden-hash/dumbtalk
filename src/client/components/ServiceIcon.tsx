@@ -5,6 +5,7 @@ const assetByService: Record<ServiceId, string> = {
 	signal: './services/signal.png',
 	telegram: './services/telegram.png',
 	whatsapp: './services/whatsapp.png',
+	beeper: './services/beeper.svg',
 };
 
 export function ServiceIcon({
