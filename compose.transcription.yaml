@@ -2,21 +2,33 @@ services:
   cloudphone-signal:
     environment:
       WHISPER_API_URL: http://dumbtalk-whisper:8080
+    networks:
+      - dumbtalk_default
 
   dumbtalk-whisper:
     image: ghcr.io/ggml-org/whisper.cpp:main
     container_name: dumbtalk-whisper
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "-lc"]
-    command: >-
-      if [ ! -f /models/ggml-base.bin ]; then download-ggml-model.sh base /models; fi;
-      exec whisper-server --host 0.0.0.0 --port 8080 --threads 2 --language auto --convert -m /models/ggml-base.bin
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ ! -f /models/ggml-base.bin ]; then
+          download-ggml-model.sh base /models
+        fi
+        exec whisper-server --host 0.0.0.0 --port 8080 --threads 2 --language auto --convert -m /models/ggml-base.bin
     volumes:
       - whisper-models:/models
     expose:
       - "8080"
     security_opt:
       - no-new-privileges:true
+    networks:
+      - dumbtalk_default
 
 volumes:
   whisper-models:
+
+networks:
+  dumbtalk_default:
+    external: true
+    name: dumbtalk_default
