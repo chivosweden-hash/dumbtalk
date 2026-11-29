@@ -6,6 +6,7 @@ import type {
   ServiceCapabilities,
   ServiceSetupStep,
   ServiceStatus,
+  UniversalAttachment,
   UniversalConversation,
   UniversalMessage,
   UniversalSearchResult,
@@ -221,6 +222,18 @@ export const beeperService: MessagingService = {
     const mimeType = recording.type || 'audio/webm';
     const extension = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'm4a' : mimeType.includes('mpeg') ? 'mp3' : 'webm';
     await sendMedia(conversation, recording, 'voice-note', `voice-note.${extension}`);
+  },
+  async transcribeVoiceNote(attachment: UniversalAttachment) {
+    if (!attachment.path) throw new Error('This voice note has no downloadable audio');
+    const result = await api<{ text: string }>(`${ROOT}/transcribe`, {
+      method: 'POST',
+      body: JSON.stringify({
+        path: attachment.path,
+        contentType: attachment.contentType,
+        filename: attachment.filename,
+      }),
+    });
+    return result.text;
   },
   async createPoll() { throw new Error('Polls are not supported by this Beeper integration yet'); },
   async votePoll() { throw new Error('Polls are not supported by this Beeper integration yet'); },
