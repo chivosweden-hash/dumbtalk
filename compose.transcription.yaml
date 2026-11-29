@@ -13,9 +13,9 @@ services:
     command:
       - |
         set -eu
-        if ! printf '%s  %s\\n' '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe' /models/ggml-base.bin | sha256sum -c - >/dev/null 2>&1; then
+        if ! printf '%s  %s\n' '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe' /models/ggml-base.bin | sha256sum -c - >/dev/null 2>&1; then
           curl --fail --location --retry 5 --retry-delay 5 --output /models/ggml-base.bin.tmp https://huggingface.co/ggerganov/whisper.cpp/resolve/fb5ed9369c26eaf08392504d8446da431e0fffb9/ggml-base.bin
-          printf '%s  %s\\n' '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe' /models/ggml-base.bin.tmp | sha256sum -c -
+          printf '%s  %s\n' '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe' /models/ggml-base.bin.tmp | sha256sum -c -
           mv /models/ggml-base.bin.tmp /models/ggml-base.bin
         fi
         exec whisper-server --host 0.0.0.0 --port 8080 --threads 2 --language auto --convert -m /models/ggml-base.bin
