@@ -46,7 +46,8 @@ The local address is only for configuring DumbTalk in your browser. CloudPhone's
 phone itself—fetch and process the widget, so the final widget URL must be publicly reachable.
 
 For public HTTPS, CGNAT-friendly options, and the CloudPhone developer-site steps,
-follow **[Setup and deployment](docs/setup.md)**.
+follow **[Setup and deployment](docs/setup.md)**. Google Calendar setup is covered in
+**[Google Calendar on CloudPhone](docs/google-calendar.md)**.
 
 ## Android keypad phones
 

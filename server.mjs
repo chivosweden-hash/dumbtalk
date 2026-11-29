@@ -655,6 +655,134 @@ async function setup(req, res, url) {
   return json(res, 404, { error: "Not found" });
 }
 
+
+// Private Google Calendar iCal feeds stay on the server. Never return the feed URL.
+const calendarFeeds = String(process.env.GOOGLE_CALENDAR_ICS_URLS || "").split(/[\r\n,]+/).map(value => value.trim()).filter(Boolean);
+let calendarCache = { expiresAt: 0, data: null };
+
+function parseIcsDate(value, tzid) {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^(\\d{4})(\\d{2})(\\d{2})(?:T(\\d{2})(\\d{2})(\\d{2})?(Z)?)?$/);
+  if (!match) return null;
+  const [, y, mo, d, hh = "0", mm = "0", ss = "0", z] = match;
+  const parts = { year: Number(y), month: Number(mo), day: Number(d), hour: Number(hh), minute: Number(mm), second: Number(ss) };
+  const allDay = !raw.includes("T");
+  let time = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  if (!allDay && !z && tzid) {
+    try {
+      const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: tzid, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+      const local = Object.fromEntries(formatter.formatToParts(new Date(time)).filter(part => part.type !== "literal").map(part => [part.type, Number(part.value)]));
+      const represented = Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute, local.second);
+      time -= represented - time;
+    } catch {}
+  }
+  return { time, allDay };
+}
+
+function parseCalendarIcs(text, calendarName, now) {
+  const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  const unfolded = [];
+  for (const line of lines) {
+    if (/^[ \t]/.test(line) && unfolded.length) unfolded[unfolded.length - 1] += line.slice(1);
+    else unfolded.push(line);
+  }
+  const components = [];
+  let current = null;
+  for (const line of unfolded) {
+    if (line === "BEGIN:VEVENT") current = {};
+    else if (line === "END:VEVENT" && current) { components.push(current); current = null; }
+    else if (current) {
+      const colon = line.indexOf(":");
+      if (colon < 0) continue;
+      const [key, ...parameters] = line.slice(0, colon).split(";");
+      const param = Object.fromEntries(parameters.map(item => { const at = item.indexOf("="); return at < 0 ? [item, ""] : [item.slice(0, at), item.slice(at + 1).replace(/^"|"$/g, "")]; }));
+      (current[key] ||= []).push({ value: line.slice(colon + 1), params: param });
+    }
+  }
+  const events = [];
+  const rangeEnd = now + 366 * 86400000;
+  const pastStart = now - 30 * 86400000;
+  const weekdays = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+  const unescapeText = value => String(value || "").replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim().slice(0, 600);
+  for (const item of components) {
+    const prop = name => item[name]?.[0];
+    const startProp = prop("DTSTART");
+    if (!startProp) continue;
+    const start = parseIcsDate(startProp.value, startProp.params.TZID);
+    if (!start) continue;
+    const endProp = prop("DTEND");
+    const end = endProp ? parseIcsDate(endProp.value, endProp.params.TZID)?.time : start.time + (start.allDay ? 86400000 : 3600000);
+    const duration = Math.max(0, (end || start.time) - start.time);
+    const recurrence = prop("RRULE")?.value;
+    const rule = Object.fromEntries(String(recurrence || "").split(";").map(part => { const i = part.indexOf("="); return i < 0 ? [part, ""] : [part.slice(0, i), part.slice(i + 1)]; }));
+    const untilProp = rule.UNTIL ? parseIcsDate(rule.UNTIL)?.time : rangeEnd;
+    const until = Math.min(untilProp || rangeEnd, rangeEnd);
+    const excluded = new Set((item.EXDATE || []).flatMap(entry => entry.value.split(",").map(value => parseIcsDate(value, entry.params.TZID)?.time).filter(Number.isFinite)));
+    const title = unescapeText(prop("SUMMARY")?.value) || "(No title)";
+    const base = {
+      title,
+      allDay: start.allDay,
+      calendar: calendarName,
+      location: unescapeText(prop("LOCATION")?.value),
+      description: unescapeText(prop("DESCRIPTION")?.value),
+    };
+    const freq = rule.FREQ;
+    const interval = Math.max(1, Math.min(365, Number(rule.INTERVAL) || 1));
+    const byDay = String(rule.BYDAY || "").split(",").map(value => weekdays[value.slice(-2)]).filter(Number.isInteger);
+    const byMonthDay = String(rule.BYMONTHDAY || "").split(",").map(Number).filter(Boolean);
+    let occurrenceCount = 0;
+    const emit = time => {
+      occurrenceCount++;
+      if (time < pastStart || time > rangeEnd || excluded.has(time)) return;
+      const id = String(prop("UID")?.value || title) + "-" + time;
+      events.push({ ...base, id, start: time, end: time + duration });
+    };
+    emit(start.time);
+    if (!freq) continue;
+    const dayStart = Date.UTC(new Date(start.time).getUTCFullYear(), new Date(start.time).getUTCMonth(), new Date(start.time).getUTCDate());
+    for (let day = dayStart + 86400000; day <= until && day <= rangeEnd; day += 86400000) {
+      const date = new Date(day);
+      let match = false;
+      const daysSinceStart = Math.floor((day - dayStart) / 86400000);
+      if (freq === "DAILY") match = daysSinceStart % interval === 0;
+      else if (freq === "WEEKLY") {
+        const startWeek = Math.floor((dayStart + 3 * 86400000) / (7 * 86400000));
+        const currentWeek = Math.floor((day + 3 * 86400000) / (7 * 86400000));
+        match = (currentWeek - startWeek) % interval === 0 && (byDay.length ? byDay.includes(date.getUTCDay()) : date.getUTCDay() === new Date(start.time).getUTCDay());
+      } else if (freq === "MONTHLY") {
+        const months = (date.getUTCFullYear() - new Date(start.time).getUTCFullYear()) * 12 + date.getUTCMonth() - new Date(start.time).getUTCMonth();
+        match = months > 0 && months % interval === 0 && (byMonthDay.length ? byMonthDay.includes(date.getUTCDate()) : date.getUTCDate() === new Date(start.time).getUTCDate()) && (!byDay.length || byDay.includes(date.getUTCDay()));
+      } else if (freq === "YEARLY") {
+        const years = date.getUTCFullYear() - new Date(start.time).getUTCFullYear();
+        match = years > 0 && years % interval === 0 && date.getUTCMonth() === new Date(start.time).getUTCMonth() && (byMonthDay.length ? byMonthDay.includes(date.getUTCDate()) : date.getUTCDate() === new Date(start.time).getUTCDate());
+      }
+      if (match) { if (rule.COUNT && occurrenceCount >= Number(rule.COUNT)) break; emit(day + (start.time - dayStart)); }
+      if (events.length > 5000) break;
+    }
+  }
+  return events;
+}
+
+async function getCalendarData() {
+  if (calendarCache.data && calendarCache.expiresAt > Date.now()) return calendarCache.data;
+  if (!calendarFeeds.length) throw new Error("Google Calendar is not configured on the server");
+  const now = Date.now();
+  const results = await Promise.all(calendarFeeds.map(async (feed, index) => {
+    let url;
+    try { url = new URL(feed); } catch { throw new Error("Invalid Google Calendar feed URL"); }
+    if (url.protocol !== "https:" || url.hostname !== "calendar.google.com") throw new Error("Calendar feeds must use an HTTPS Google Calendar iCal URL");
+    const response = await fetch(url, { headers: { accept: "text/calendar" }, signal: AbortSignal.timeout(15000), redirect: "error" });
+    if (!response.ok) throw new Error("Google Calendar could not be reached (" + response.status + ")");
+    const text = await response.text();
+    if (text.length > 5_000_000) throw new Error("Google Calendar feed is too large");
+    const name = "Calendar " + (index + 1);
+    return { name, events: parseCalendarIcs(text, name, now) };
+  }));
+  const data = { calendars: results.map(item => item.name), events: results.flatMap(item => item.events).sort((a, b) => a.start - b.start), updatedAt: now };
+  calendarCache = { data, expiresAt: now + 5 * 60_000 };
+  return data;
+}
+
 async function api(req, res, url) {
   if (url.pathname.startsWith("/api/setup/")) return setup(req, res, url);
   if (!tokenMatches(req)) {
@@ -663,6 +791,11 @@ async function api(req, res, url) {
     return json(res, 404, { error: "Not found" });
   }
   if (req.method !== "GET" && !requireSameOrigin(req)) return json(res, 403, { error: "Origin rejected" });
+
+  if (url.pathname === "/api/calendar" && req.method === "GET") {
+    try { return json(res, 200, await getCalendarData()); }
+    catch (error) { return json(res, 503, { error: error.message || "Calendar unavailable" }); }
+  }
 
   if (url.pathname === "/api/push/vapid" && req.method === "GET") {
     return json(res, 200, { publicKey: await push.ensureKeys() });

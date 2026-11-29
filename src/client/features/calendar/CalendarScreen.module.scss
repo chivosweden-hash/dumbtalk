@@ -1,0 +1,43 @@
+@use '../../styles/tokens';
+
+.screen {
+  display: grid;
+  height: 100%;
+  grid-template-rows: 29px minmax(0, 1fr);
+  overflow: hidden;
+}
+.screen > header {
+  padding: 6px 9px;
+  background: linear-gradient(135deg, #15342a, #10201b 70%);
+  border-bottom: 1px solid tokens.$line;
+  font-size: 13px;
+  font-weight: 700;
+}
+.content {
+  min-height: 0;
+  padding: 7px 8px 10px;
+  overflow-y: auto;
+}
+.refresh, .event, .selected {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin-bottom: 5px;
+  padding: 7px 9px;
+  border: 1px solid #345449;
+  border-radius: 8px;
+  background: linear-gradient(145deg, #1b342b, #12251f);
+  color: tokens.$text;
+  text-align: left;
+}
+.refresh { align-items: center; background: #285eb8; font-weight: 700; }
+.selected { border-color: #6e9fec; background: #214d70; }
+.event strong, .selected strong { font-size: 12px; overflow-wrap: anywhere; }
+.event span, .selected span { color: #c5d7cf; font-size: 10px; }
+.event small, .selected small { color: tokens.$muted; font-size: 9px; overflow-wrap: anywhere; }
+.description { white-space: pre-wrap; }
+.error { color: #ff9399; font-size: 10px; }
+.empty, .updated { color: tokens.$muted; font-size: 10px; }

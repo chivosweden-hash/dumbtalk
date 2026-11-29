@@ -19,6 +19,7 @@ services:
       BEEPER_API_URL: ${BEEPER_API_URL:-}
       BEEPER_ACCESS_TOKEN: ${BEEPER_ACCESS_TOKEN:-}
       BEEPER_NETWORKS: ${BEEPER_NETWORKS:-Discord,Instagram}
+      GOOGLE_CALENDAR_ICS_URLS: ${GOOGLE_CALENDAR_ICS_URLS:-}
     volumes:
       - ./data:/data
     ports:

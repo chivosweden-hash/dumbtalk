@@ -10,6 +10,7 @@ import {
 	SettingsScreen,
 } from './features/app/AppScreens';
 import { ConversationList } from './features/conversations/ConversationList';
+import { CalendarScreen } from './features/calendar/CalendarScreen';
 import { ServicesScreen } from './features/services/ServicesScreen';
 import { FocusProvider, useFocusManager } from './platform/Focus';
 import { SoftkeyProvider, useSoftkeys } from './platform/Softkeys';
@@ -64,6 +65,7 @@ type Screen =
 	| { name: 'search' }
 	| { name: 'settings' }
 	| { name: 'services' }
+	| { name: 'calendar' }
 	| { name: 'onboarding' }
 	| { name: 'chat'; conversation: UniversalConversation; result?: UniversalSearchResult };
 
@@ -112,6 +114,10 @@ function UnifiedApp() {
 		return () => window.removeEventListener('dumbtalk-resume', report);
 	}, [screen]);
 
+	if (screen.name === 'calendar') {
+		return <CalendarScreen onBack={() => setScreen({ name: 'conversations', archived: false })} />;
+	}
+
 	if (screen.name === 'services') {
 		return (
 			<ServicesScreen
@@ -140,6 +146,7 @@ function UnifiedApp() {
 				onSettings={() => setScreen({ name: 'settings' })}
 				onArchived={() => setScreen({ name: 'conversations', archived: true })}
 				onServices={() => setScreen({ name: 'services' })}
+				onCalendar={() => setScreen({ name: 'calendar' })}
 			/>
 		);
 	}
