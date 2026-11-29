@@ -477,6 +477,13 @@ export class BeeperService {
       return json(res, 200, { enabled: false });
     }
     if (!this.enabled) return json(res, 409, { error: "Beeper is disabled in DumbTalk" });
+    if (url.pathname === "/api/services/beeper/transcribe" && req.method === "POST") {
+      try {
+        return await this.transcribeAttachment(await body(req), res, json);
+      } catch (error) {
+        return json(res, error.status || 400, { error: error.message || "Could not transcribe this audio" });
+      }
+    }
     if (url.pathname === "/api/services/beeper/attachment/send" && req.method === "POST") {
       return this.sendAttachment(req, res, url, json);
     }
