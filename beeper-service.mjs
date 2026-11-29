@@ -76,11 +76,13 @@ export class BeeperService {
     baseUrl = process.env.BEEPER_API_URL || "",
     accessToken = process.env.BEEPER_ACCESS_TOKEN || "",
     networks = process.env.BEEPER_NETWORKS || "",
+    whisperUrl = process.env.WHISPER_API_URL || "",
     enabled = true,
     persistEnabled = async () => {},
   } = {}) {
     this.baseUrl = String(baseUrl).replace(/\/+$/, "");
     this.accessToken = accessToken;
+    this.whisperUrl = String(whisperUrl).replace(/\\/+$/, "");
     this.networks = new Set((networks ? networks.split(",") : DEFAULT_NETWORKS).map(normalizeNetwork).filter(Boolean));
     this.enabled = enabled;
     this.persistEnabled = persistEnabled;
@@ -378,6 +380,84 @@ export class BeeperService {
     } catch {
       if (!res.headersSent) return json(res, 502, { error: "Beeper media could not be loaded" });
       res.destroy();
+    }
+  }
+
+  async transcribeAttachment(input, json) {
+    if (!this.isConfigured()) return json(503, { error: "Beeper API is not configured" });
+    if (!this.whisperUrl) return json(503, { error: "Local Whisper transcription is not configured" });
+
+    const sourcePath = String(input?.path || "");
+    let source;
+    try {
+      const parsed = new URL(sourcePath, "http://dumbtalk.local");
+      if (!sourcePath.startsWith("/") || parsed.pathname !== "/api/services/beeper/attachment") {
+        return json(400, { error: "Invalid Beeper audio attachment" });
+      }
+      source = safeMediaURL(parsed.searchParams.get("url"));
+    } catch {
+      return json(400, { error: "Invalid Beeper audio attachment" });
+    }
+    if (!source) return json(400, { error: "Invalid Beeper audio attachment" });
+
+    const mimeHint = String(input?.contentType || "").split(";")[0].trim().toLowerCase();
+    if (!/^audio\\/[a-z0-9.+-]+$/.test(mimeHint)) return json(415, { error: "This attachment is not an audio recording" });
+
+    try {
+      const assetUrl = new URL("/v1/assets/serve", this.baseUrl);
+      assetUrl.searchParams.set("url", source);
+      const asset = await fetch(assetUrl, {
+        headers: { authorization: `Bearer ${this.accessToken}`, accept: "application/octet-stream" },
+      });
+      if (!asset.ok || !asset.body) return json(502, { error: "Beeper audio could not be downloaded" });
+
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of asset.body) {
+        size += chunk.length;
+        if (size > 12 * 1024 * 1024) {
+          asset.body.cancel();
+          return json(413, { error: "Voice note is too large to transcribe (12 MB maximum)" });
+        }
+        chunks.push(Buffer.from(chunk));
+      }
+      if (!size) return json(400, { error: "The audio recording is empty" });
+
+      const filename = String(input?.filename || "voice-note.audio")
+        .replace(/[^a-zA-Z0-9._-]/g, "_")
+        .slice(0, 120) || "voice-note.audio";
+      const form = new FormData();
+      form.append("file", new Blob(chunks, { type: mimeHint }), filename);
+      form.append("response_format", "json");
+      form.append("language", "auto");
+      form.append("temperature", "0");
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 180_000);
+      let response;
+      try {
+        response = await fetch(new URL("/inference", this.whisperUrl), {
+          method: "POST",
+          body: form,
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+      const raw = await response.text();
+      if (!response.ok) return json(502, { error: "Local Whisper could not transcribe this audio" });
+      let result = {};
+      try { result = raw ? JSON.parse(raw) : {}; } catch {}
+      const text = typeof result.text === "string"
+        ? result.text.trim()
+        : Array.isArray(result.transcription)
+          ? result.transcription.map(segment => segment.text || "").join("").trim()
+          : "";
+      if (!text) return json(422, { error: "Whisper did not detect any speech in this recording" });
+      return json(200, { text });
+    } catch (error) {
+      if (error.name === "AbortError") return json(504, { error: "Transcription took too long. Try again with a shorter recording." });
+      return json(502, { error: "Local Whisper service is unavailable" });
     }
   }
 
