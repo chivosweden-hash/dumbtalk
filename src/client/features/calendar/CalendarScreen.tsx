@@ -74,7 +74,7 @@ export function CalendarScreen({ onBack }: { onBack: () => void }) {
             </>}
           </FocusButton>
         ))}
-        {data && data.events.length === 0 && <p class={styles.empty}>No upcoming events in the next six months.</p>}
+        {data && data.events.length === 0 && <p class={styles.empty}>No events found in the last 30 days or next 12 months.</p>}
         {data && <small class={styles.updated}>Updated {new Date(data.updatedAt).toLocaleTimeString()}</small>}
       </section>
     </main>
