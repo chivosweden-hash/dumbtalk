@@ -276,6 +276,7 @@ export type MessagingService = {
 	capabilities: () => Promise<ServiceCapabilities>;
 	listPinnedMessages: (conversation: UniversalConversation) => Promise<UniversalMessage[]>;
 	sendVoiceNote: (conversation: UniversalConversation, recording: Blob) => Promise<void>;
+	transcribeVoiceNote?: (attachment: UniversalAttachment) => Promise<string>;
 	createPoll: (
 		conversation: UniversalConversation,
 		question: string,
