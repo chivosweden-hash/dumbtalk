@@ -93,6 +93,63 @@ function VoiceNote({
 	);
 }
 
+function TranscribeAction({
+	messageId,
+	attachment,
+	onTranscribe,
+	onFocus,
+}: {
+	messageId: string;
+	attachment: UniversalAttachment;
+	onTranscribe: (attachment: UniversalAttachment) => Promise<string>;
+	onFocus: () => void;
+}) {
+	const cacheKey = `dumbtalk:beeper-transcript:${messageId}:${attachment.id}`;
+	const [transcript, setTranscript] = useState(() => {
+		try {
+			return attachment.transcription || localStorage.getItem(cacheKey) || '';
+		} catch {
+			return attachment.transcription || '';
+		}
+	});
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState('');
+
+	const transcribe = async () => {
+		if (pending) return;
+		setPending(true);
+		setError('');
+		try {
+			const text = await onTranscribe(attachment);
+			setTranscript(text);
+			try {
+				localStorage.setItem(cacheKey, text);
+			} catch {}
+		} catch (reason) {
+			setError(reason instanceof Error ? reason.message : 'Transcription failed');
+		} finally {
+			setPending(false);
+		}
+	};
+
+	return (
+		<div class={styles.transcriptionArea}>
+			<FocusButton
+				id={`transcribe-${messageId}`}
+				type="button"
+				class={styles.transcribeButton}
+				disabled={pending}
+				onFocus={onFocus}
+				onClick={transcribe}
+			>
+				{pending ? 'Transcribing…' : transcript ? '↻ Transcribe again' : '✨ Transcribe'}
+			</FocusButton>
+			{transcript && <p class={styles.transcriptionText}>{transcript}</p>}
+			{error && <p class={styles.transcriptionError}>{error}</p>}
+		</div>
+	);
+}
+
 export function MessageBubble({
 	message,
 	showTime,
@@ -100,6 +157,7 @@ export function MessageBubble({
 	onOpenMedia,
 	onActivate,
 	onAudioReady,
+	onTranscribe,
 	onFocus,
 	onArrow,
 }: {
@@ -109,6 +167,7 @@ export function MessageBubble({
 	onOpenMedia: (index?: number) => void;
 	onActivate: () => void;
 	onAudioReady: (audio?: HTMLAudioElement) => void;
+	onTranscribe?: (attachment: UniversalAttachment) => Promise<string>;
 	onFocus: () => void;
 	onArrow: (key: ArrowKey) => boolean;
 }) {
@@ -129,6 +188,7 @@ export function MessageBubble({
 	const voice = message.attachments.find((item) => item.kind === 'audio');
 
 	return (
+		<>
 		<FocusButton
 			id={`message-${message.id}`}
 			type="button"
@@ -208,5 +268,14 @@ export function MessageBubble({
 				</time>
 			)}
 		</FocusButton>
+		{voice && onTranscribe && (
+			<TranscribeAction
+				messageId={message.id}
+				attachment={voice}
+				onTranscribe={onTranscribe}
+				onFocus={onFocus}
+			/>
+		)}
+		</>
 	);
 }

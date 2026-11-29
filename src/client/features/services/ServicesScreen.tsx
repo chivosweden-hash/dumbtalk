@@ -263,6 +263,8 @@ function SetupServiceScreen({
 				? { label: 'Retry', onPress: activate }
 				: step?.kind === 'complete'
 					? { label: 'Done', onPress: activate }
+					: step?.kind === 'info'
+					? { label: 'Done', onPress: activate }
 					: step?.kind === 'choice'
 						? { label: 'Select', onPress: activate }
 						: undefined,
@@ -336,6 +338,21 @@ function SetupServiceScreen({
 							onClick={submitInput}
 						>
 							{advancing ? 'Checking…' : 'Continue'}
+						</FocusButton>
+					</>
+				)}
+				{step?.kind === 'info' && (
+					<>
+						<h1>{step.title}</h1>
+						<p>{step.instructions}</p>
+						<FocusButton
+							id="setup-info-done"
+							type="button"
+							class={styles.primary}
+							autoFocus
+							onClick={onComplete}
+						>
+							Done
 						</FocusButton>
 					</>
 				)}

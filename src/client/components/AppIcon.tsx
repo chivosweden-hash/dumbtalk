@@ -5,6 +5,7 @@ export type AppIconName =
 	| 'archive'
 	| 'attach'
 	| 'block'
+	| 'calendar'
 	| 'compose'
 	| 'delete'
 	| 'edit'
@@ -34,6 +35,7 @@ const paths: Record<AppIconName, JSX.Element> = {
 	attach: (
 		<path d="M8.5 12.5 15 6a3.2 3.2 0 0 1 4.5 4.5l-8 8a5 5 0 0 1-7-7l8-8a2.8 2.8 0 0 1 4 4l-7.5 7.5a1 1 0 0 1-1.5-1.5L14 7" />
 	),
+	calendar: <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 9h18M8 13h2M14 13h2M8 17h2" /></>,
 	block: (
 		<>
 			<circle cx="12" cy="12" r="8.5" />

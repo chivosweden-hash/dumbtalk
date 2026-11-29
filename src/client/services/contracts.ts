@@ -1,4 +1,4 @@
-export type ServiceId = 'signal' | 'telegram' | 'whatsapp';
+export type ServiceId = 'signal' | 'telegram' | 'whatsapp' | 'beeper';
 
 export type ServiceStatus = {
 	id: ServiceId;
@@ -6,6 +6,8 @@ export type ServiceStatus = {
 	connected: boolean;
 	ready: boolean;
 	accountLabel?: string;
+	configured?: boolean;
+	error?: string;
 };
 
 export type ServiceSetupStep =
@@ -41,6 +43,11 @@ export type ServiceSetupStep =
 			hint?: string;
 	  }
 	| {
+			kind: 'info';
+			title: string;
+			instructions: string;
+	  }
+	| {
 			kind: 'complete';
 			title: string;
 			instructions: string;
@@ -56,6 +63,7 @@ export type UniversalAttachment = {
 	filename?: string;
 	size?: number;
 	caption?: string;
+	transcription?: string;
 	width?: number;
 	height?: number;
 };
@@ -168,6 +176,7 @@ export type ConversationMember = {
 export type UniversalConversation = {
 	id: string;
 	serviceId: ServiceId;
+	network?: string;
 	remoteId: string;
 	kind: 'direct' | 'group';
 	title: string;
@@ -268,6 +277,7 @@ export type MessagingService = {
 	capabilities: () => Promise<ServiceCapabilities>;
 	listPinnedMessages: (conversation: UniversalConversation) => Promise<UniversalMessage[]>;
 	sendVoiceNote: (conversation: UniversalConversation, recording: Blob) => Promise<void>;
+	transcribeVoiceNote?: (attachment: UniversalAttachment) => Promise<string>;
 	createPoll: (
 		conversation: UniversalConversation,
 		question: string,

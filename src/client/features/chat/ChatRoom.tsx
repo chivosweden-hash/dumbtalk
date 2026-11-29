@@ -812,7 +812,10 @@ export function ChatRoom({ conversation, initialMessage, onBack }: Props) {
 			.reverse()
 			.find((candidate) => candidate.direction !== 'system');
 		if (!message) return false;
-		focus(`message-${message.id}`);
+		const canTranscribe = Boolean(
+			service.transcribeVoiceNote && message.attachments.some((attachment) => attachment.kind === 'audio'),
+		);
+		focus(canTranscribe ? `transcribe-${message.id}` : `message-${message.id}`);
 		return true;
 	};
 
@@ -1608,7 +1611,8 @@ export function ChatRoom({ conversation, initialMessage, onBack }: Props) {
 									if (audio) audioElements.current.set(message.id, audio);
 									else audioElements.current.delete(message.id);
 								}}
-									onFocus={() => {
+								onTranscribe={service.transcribeVoiceNote}
+								onFocus={() => {
 									pendingFocus.current = message.id;
 									revealMessageStart(message.id);
 									setSelectedMessageId(message.id);
@@ -1621,6 +1625,14 @@ export function ChatRoom({ conversation, initialMessage, onBack }: Props) {
 									if (key === 'ArrowRight') return focusJumpToLatest();
 									if (key === 'ArrowLeft') {
 										startReply(message);
+										return true;
+									}
+									if (
+										key === 'ArrowDown' &&
+										service.transcribeVoiceNote &&
+										message.attachments.some((attachment) => attachment.kind === 'audio')
+									) {
+										focus(`transcribe-${message.id}`);
 										return true;
 									}
 									if (

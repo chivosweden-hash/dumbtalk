@@ -1,7 +1,8 @@
 services:
   cloudphone-signal:
-    image: samtate96/dumbtalk:latest
-    pull_policy: always
+    image: dumbtalk-beeper:local
+    build: .
+    pull_policy: build
     container_name: cloudphone-signal
     restart: unless-stopped
     environment:
@@ -15,6 +16,10 @@ services:
       WACLI_DEVICE_LABEL: ${WACLI_DEVICE_LABEL:-DumbTalk}
       WACLI_SYNC_MAX_MESSAGES: ${WACLI_SYNC_MAX_MESSAGES:-50000}
       WACLI_SYNC_MAX_DB_SIZE: ${WACLI_SYNC_MAX_DB_SIZE:-1GB}
+      BEEPER_API_URL: ${BEEPER_API_URL:-}
+      BEEPER_ACCESS_TOKEN: ${BEEPER_ACCESS_TOKEN:-}
+      BEEPER_NETWORKS: ${BEEPER_NETWORKS:-Discord,Instagram}
+      GOOGLE_CALENDAR_ICS_URLS: ${GOOGLE_CALENDAR_ICS_URLS:-}
     volumes:
       - ./data:/data
     ports:

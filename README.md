@@ -46,7 +46,8 @@ The local address is only for configuring DumbTalk in your browser. CloudPhone's
 phone itself—fetch and process the widget, so the final widget URL must be publicly reachable.
 
 For public HTTPS, CGNAT-friendly options, and the CloudPhone developer-site steps,
-follow **[Setup and deployment](docs/setup.md)**.
+follow **[Setup and deployment](docs/setup.md)**. Google Calendar setup is covered in
+**[Google Calendar on CloudPhone](docs/google-calendar.md)**.
 
 ## Android keypad phones
 
@@ -187,3 +188,8 @@ See [service adapter notes](docs/service-adapters.md) for the internal service c
 Commits to `main` are tested and published for AMD64 and ARM64 as
 [`samtate96/dumbtalk:latest`](https://hub.docker.com/r/samtate96/dumbtalk). The repository must define
 `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` GitHub Actions secrets.
+
+
+## Beeper
+
+See [docs/beeper.md](docs/beeper.md) to connect an existing private Beeper Server to the shared inbox. The initial adapter defaults to Discord and Instagram; it excludes WhatsApp and Telegram to prevent duplicates.

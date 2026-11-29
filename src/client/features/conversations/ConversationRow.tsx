@@ -169,7 +169,7 @@ export function ConversationRow({
 							</span>
 						)}
 						<span class={styles.serviceIcon} aria-label={`${conversation.serviceId} conversation`}>
-							<ServiceIcon service={conversation.serviceId} />
+							<ServiceIcon service={conversation.serviceId} network={conversation.network} />
 						</span>
 					</span>
 				</span>

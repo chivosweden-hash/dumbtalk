@@ -72,6 +72,7 @@ export function MainMenu({
 	onSettings,
 	onArchived,
 	onServices,
+	onCalendar,
 }: BackProps & {
 	selected?: UniversalConversation;
 	onCompose: () => void;
@@ -80,6 +81,7 @@ export function MainMenu({
 	onSettings: () => void;
 	onArchived: () => void;
 	onServices: () => void;
+	onCalendar: () => void;
 }) {
 	const { serviceFor } = useMessagingServices();
 	const [error, setError] = useState<string>();
@@ -120,6 +122,10 @@ export function MainMenu({
 				<FocusButton id="menu-services" grid="main-menu" columns={2} onClick={onServices}>
 					<span class={styles.tileIcon}><AppIcon name="services" /></span>
 					<span class={styles.tileLabel}>Services</span>
+				</FocusButton>
+				<FocusButton id="menu-calendar" grid="main-menu" columns={2} onClick={onCalendar}>
+					<span class={styles.tileIcon}><AppIcon name="calendar" /></span>
+					<span class={styles.tileLabel}>Calendar</span>
 				</FocusButton>
 			</div>
 			{selected && (
