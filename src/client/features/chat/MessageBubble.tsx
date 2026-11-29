@@ -89,6 +89,9 @@ function VoiceNote({
 					}}
 				/>
 			)}
+			{attachment.transcription && (
+				<span class={styles.voiceTranscript}>{attachment.transcription}</span>
+			)}
 		</span>
 	);
 }
