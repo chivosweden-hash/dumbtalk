@@ -1,4 +1,5 @@
 import { Readable } from "node:stream";
+import { pathToFileURL } from "node:url";
 
 const DEFAULT_NETWORKS = ["discord", "instagram"];
 
@@ -56,6 +57,20 @@ function safeMediaURL(value) {
     const parsed = new URL(source);
     if (!["mxc:", "localmxc:"].includes(parsed.protocol)) return "";
     if (!parsed.hostname || !parsed.pathname || parsed.pathname === "/" || parsed.username || parsed.password || parsed.search || parsed.hash) return "";
+    return source;
+  } catch {
+    return "";
+  }
+}
+
+function safeAvatarURL(value) {
+  let source = String(value || "").trim();
+  if (!source || source.length > 4096) return "";
+  if (source.startsWith("/")) source = pathToFileURL(source).href;
+  try {
+    const parsed = new URL(source);
+    if (!["mxc:", "localmxc:", "file:"].includes(parsed.protocol)) return "";
+    if (!parsed.pathname || parsed.pathname === "/" || parsed.username || parsed.password || parsed.search || parsed.hash) return "";
     return source;
   } catch {
     return "";
@@ -218,9 +233,12 @@ export class BeeperService {
 
   mapChat(chat) {
     const last = chat.preview ? this.mapMessage(chat.preview, chat.id) : undefined;
+    const imageURL = chat.imgURL || chat.avatarURL || chat.avatarUrl;
     return {
       id: `beeper:${chat.id}`,
       serviceId: "beeper",
+      network: chat.network || undefined,
+      avatarPath: imageURL ? "/api/services/beeper/avatar?chatId=" + encodeURIComponent(chat.id) : undefined,
       remoteId: String(chat.id),
       kind: chat.type === "group" ? "group" : "direct",
       title: chat.title || chat.network || "Chat",
@@ -340,6 +358,40 @@ export class BeeperService {
       return json(res, 200, { message });
     } catch (error) {
       return json(res, error.status || 502, { error: error.message || "Beeper could not send the attachment" });
+    }
+  }
+
+  async serveAvatar(res, chatId, json) {
+    if (!chatId || chatId.length > 500) return json(res, 400, { error: "Invalid Beeper chat" });
+    try {
+      const payload = await this.request("/v1/chats/" + encodeURIComponent(chatId));
+      const chat = payload?.chat || payload;
+      const source = safeAvatarURL(chat?.imgURL || chat?.avatarURL || chat?.avatarUrl);
+      if (!source) return json(res, 404, { error: "Beeper avatar unavailable" });
+
+      const target = new URL("/v1/assets/serve", this.baseUrl);
+      target.searchParams.set("url", source);
+      const response = await fetch(target, {
+        headers: { authorization: "Bearer " + this.accessToken, accept: "image/*" },
+      });
+      if (!response.ok || !response.body) return json(res, 404, { error: "Beeper avatar unavailable" });
+      const contentType = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(contentType)) {
+        return json(res, 415, { error: "Unsupported Beeper avatar format" });
+      }
+      const length = Number(response.headers.get("content-length") || 0);
+      if (length > 8 * 1024 * 1024) return json(res, 413, { error: "Beeper avatar is too large" });
+      const headers = {
+        "content-type": contentType,
+        "cache-control": "private, max-age=3600",
+        "x-content-type-options": "nosniff",
+      };
+      if (length) headers["content-length"] = String(length);
+      res.writeHead(200, headers);
+      Readable.fromWeb(response.body).pipe(res);
+    } catch {
+      if (!res.headersSent) return json(res, 502, { error: "Beeper avatar could not be loaded" });
+      res.destroy();
     }
   }
 
@@ -484,6 +536,9 @@ export class BeeperService {
       } catch (error) {
         return json(res, error.status || 400, { error: error.message || "Could not transcribe this audio" });
       }
+    }
+    if (url.pathname === "/api/services/beeper/avatar" && req.method === "GET") {
+      return this.serveAvatar(res, String(url.searchParams.get("chatId") || ""), json);
     }
     if (url.pathname === "/api/services/beeper/attachment/send" && req.method === "POST") {
       return this.sendAttachment(req, res, url, json);
