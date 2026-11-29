@@ -389,18 +389,20 @@ export class BeeperService {
 
     const sourcePath = String(input?.path || "");
     let source;
+    let pathMime = "";
     try {
       const parsed = new URL(sourcePath, "http://dumbtalk.local");
       if (!sourcePath.startsWith("/") || parsed.pathname !== "/api/services/beeper/attachment") {
         return json(res, 400, { error: "Invalid Beeper audio attachment" });
       }
       source = safeMediaURL(parsed.searchParams.get("url"));
+      pathMime = parsed.searchParams.get("mimeType") || "";
     } catch {
       return json(res, 400, { error: "Invalid Beeper audio attachment" });
     }
     if (!source) return json(res, 400, { error: "Invalid Beeper audio attachment" });
 
-    const mimeHint = String(input?.contentType || "").split(";")[0].trim().toLowerCase();
+    const mimeHint = String(input?.contentType || pathMime || "").split(";")[0].trim().toLowerCase();
     if (!/^audio\/[a-z0-9.+-]+$/.test(mimeHint)) return json(res, 415, { error: "This attachment is not an audio recording" });
 
     try {
