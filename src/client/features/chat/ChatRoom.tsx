@@ -1609,7 +1609,7 @@ export function ChatRoom({ conversation, initialMessage, onBack }: Props) {
 									else audioElements.current.delete(message.id);
 								}}
 								onTranscribe={service.transcribeVoiceNote}
-									onFocus={() => {
+								onFocus={() => {
 									pendingFocus.current = message.id;
 									revealMessageStart(message.id);
 									setSelectedMessageId(message.id);
