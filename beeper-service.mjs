@@ -416,7 +416,6 @@ export class BeeperService {
       for await (const chunk of asset.body) {
         size += chunk.length;
         if (size > 12 * 1024 * 1024) {
-          asset.body.cancel();
           return json(res, 413, { error: "Voice note is too large to transcribe (12 MB maximum)" });
         }
         chunks.push(Buffer.from(chunk));
