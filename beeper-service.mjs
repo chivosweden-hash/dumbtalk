@@ -182,6 +182,9 @@ export class BeeperService {
         path: mediaURL ? `/api/services/beeper/attachment?url=${encodeURIComponent(mediaURL)}&mimeType=${encodeURIComponent(attachment?.mimeType || "")}` : undefined,
         contentType: attachment?.mimeType || undefined,
         filename: attachment?.fileName || undefined,
+        transcription: typeof attachment?.transcription === "string"
+          ? attachment.transcription
+          : attachment?.transcription?.transcription || undefined,
         size: attachment?.fileSize || undefined,
         width: attachment?.size?.width,
         height: attachment?.size?.height,
