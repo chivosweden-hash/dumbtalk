@@ -104,7 +104,14 @@ function TranscribeAction({
 	onTranscribe: (attachment: UniversalAttachment) => Promise<string>;
 	onFocus: () => void;
 }) {
-	const [transcript, setTranscript] = useState(attachment.transcription || '');
+	const cacheKey = `dumbtalk:beeper-transcript:${messageId}:${attachment.id}`;
+	const [transcript, setTranscript] = useState(() => {
+		try {
+			return attachment.transcription || localStorage.getItem(cacheKey) || '';
+		} catch {
+			return attachment.transcription || '';
+		}
+	});
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState('');
 
@@ -115,6 +122,9 @@ function TranscribeAction({
 		try {
 			const text = await onTranscribe(attachment);
 			setTranscript(text);
+			try {
+				localStorage.setItem(cacheKey, text);
+			} catch {}
 		} catch (reason) {
 			setError(reason instanceof Error ? reason.message : 'Transcription failed');
 		} finally {
