@@ -253,6 +253,35 @@ export class BeeperService {
     }
     if (!this.isConfigured()) return json(res, 503, { error: "Beeper API is not configured" });
 
+    let attachmentType = type;
+    if (type === "voice-note") {
+      try {
+        const chat = await this.request(`/v1/chats/${encodeURIComponent(chatId)}`);
+        const attachmentCaps = chat?.capabilities?.attachments || chat?.chat?.capabilities?.attachments || {};
+        const mimeSupport = (messageType) => {
+          const capability = attachmentCaps[messageType];
+          if (!capability) return null;
+          const mimeTypes = capability.mimeTypes || {};
+          const level = mimeTypes[contentType] ?? mimeTypes[`${contentType.split("/")[0]}/*`] ?? mimeTypes["*/*"];
+          return Number.isFinite(Number(level)) ? Number(level) : null;
+        };
+        const voiceSupport = mimeSupport("org.matrix.msc3245.voice");
+        const audioSupport = mimeSupport("m.audio");
+        if (voiceSupport !== null && voiceSupport >= 1) {
+          attachmentType = "voice-note";
+        } else if (audioSupport !== null && audioSupport >= 1) {
+          attachmentType = "audio";
+        } else if (voiceSupport !== null || audioSupport !== null) {
+          return json(res, 415, { error: "This Beeper chat does not support sending this audio format." });
+        } else {
+          // Older Beeper API versions may omit capability metadata; ordinary audio is the broader fallback.
+          attachmentType = "audio";
+        }
+      } catch (error) {
+        return json(res, error.status || 502, { error: error.message || "Could not check audio support for this Beeper chat" });
+      }
+    }
+
     let bytes;
     try {
       bytes = await readLimitedBody(req, type === "voice-note" ? 12 * 1024 * 1024 : MAX_UPLOAD_BYTES);
@@ -293,7 +322,7 @@ export class BeeperService {
         uploadID: upload.uploadID,
         fileName: upload.fileName || safeName,
         mimeType: upload.mimeType || contentType,
-        type,
+        type: attachmentType,
         ...(upload.width || upload.height ? { size: { width: upload.width || 0, height: upload.height || 0 } } : {}),
       };
       const message = await this.request(`/v1/chats/${encodeURIComponent(chatId)}/messages`, {
