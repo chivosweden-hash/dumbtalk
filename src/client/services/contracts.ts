@@ -176,6 +176,7 @@ export type ConversationMember = {
 export type UniversalConversation = {
 	id: string;
 	serviceId: ServiceId;
+	network?: string;
 	remoteId: string;
 	kind: 'direct' | 'group';
 	title: string;
