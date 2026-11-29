@@ -10,8 +10,12 @@ const assetByService: Record<ServiceId, string> = {
 
 const assetByNetwork: Record<string, string> = {
 	discord: './services/discord.svg',
+	googlemessages: './services/google-messages.svg',
 	instagram: './services/instagram.svg',
+	signal: './services/signal.png',
 	snapchat: './services/snapchat.svg',
+	telegram: './services/telegram.png',
+	whatsapp: './services/whatsapp.png',
 };
 
 function normalizeNetwork(value?: string) {
