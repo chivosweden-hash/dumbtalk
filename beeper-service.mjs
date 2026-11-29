@@ -67,7 +67,7 @@ function attachmentKind(attachment) {
   const mimeType = String(attachment?.mimeType || "").toLowerCase();
   if (type === "img" || type === "image" || mimeType.startsWith("image/")) return "image";
   if (type === "video" || mimeType.startsWith("video/")) return "video";
-  if (type === "audio" || mimeType.startsWith("audio/")) return "audio";
+  if (type === "audio" || type === "voice" || type === "voice-note" || type === "voicenote" || mimeType.startsWith("audio/")) return "audio";
   return "file";
 }
 
@@ -328,10 +328,10 @@ export class BeeperService {
       }
       let contentType = response.headers.get("content-type") || "application/octet-stream";
       const mimeType = String(mimeTypeHint || "").trim().toLowerCase();
-      if (contentType === "application/octet-stream" && /^(image|video)\/[a-z0-9.+-]+$/.test(mimeType)) {
+      if (contentType === "application/octet-stream" && /^(image|video|audio)\/[a-z0-9.+-]+$/.test(mimeType)) {
         contentType = mimeType;
       }
-      if (!/^(image|video)\//i.test(contentType)) {
+      if (!/^(image|video|audio)\//i.test(contentType)) {
         return json(res, 415, { error: "Unsupported Beeper media type" });
       }
       const headers = {
