@@ -662,7 +662,7 @@ let calendarCache = { expiresAt: 0, data: null };
 
 function parseIcsDate(value, tzid) {
   const raw = String(value || "").trim();
-  const match = raw.match(/^(\\d{4})(\\d{2})(\\d{2})(?:T(\\d{2})(\\d{2})(\\d{2})?(Z)?)?$/);
+  const match = raw.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
   if (!match) return null;
   const [, y, mo, d, hh = "0", mm = "0", ss = "0", z] = match;
   const parts = { year: Number(y), month: Number(mo), day: Number(d), hour: Number(hh), minute: Number(mm), second: Number(ss) };
