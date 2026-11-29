@@ -63,6 +63,7 @@ export type UniversalAttachment = {
 	filename?: string;
 	size?: number;
 	caption?: string;
+	transcription?: string;
 	width?: number;
 	height?: number;
 };
