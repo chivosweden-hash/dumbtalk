@@ -655,6 +655,46 @@
 	white-space: pre-wrap;
 }
 
+.transcriptionArea {
+	display: grid;
+	justify-items: end;
+	gap: 3px;
+	width: 100%;
+	padding: 0 5px 5px;
+}
+
+.transcribeButton {
+	min-height: 18px;
+	padding: 0 3px !important;
+	border: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: #397cff !important;
+	font-size: 10px !important;
+	text-align: right;
+}
+
+.transcriptionText,
+.transcriptionError {
+	width: 100%;
+	margin: 0;
+	padding: 4px 7px;
+	border-radius: 7px;
+	font-size: 10px;
+	text-align: left;
+	white-space: pre-wrap;
+}
+
+.transcriptionText {
+	background: #10201b;
+	color: #dce8e2;
+}
+
+.transcriptionError {
+	background: #351d1d;
+	color: #ffb8b8;
+}
+
 .pollActions {
 	display: grid;
 	gap: 4px;
