@@ -147,6 +147,12 @@ function UnifiedApp() {
 				onArchived={() => setScreen({ name: 'conversations', archived: true })}
 				onServices={() => setScreen({ name: 'services' })}
 				onCalendar={() => setScreen({ name: 'calendar' })}
+				onDelete={async (conversation) => {
+					await api('/api/conversation/delete', {
+						method: 'POST',
+						body: JSON.stringify({ conversationId: conversation.id }),
+					});
+				}}
 			/>
 		);
 	}
