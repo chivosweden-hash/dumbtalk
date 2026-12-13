@@ -73,6 +73,7 @@ export function MainMenu({
 	onArchived,
 	onServices,
 	onCalendar,
+	onDelete,
 }: BackProps & {
 	selected?: UniversalConversation;
 	onCompose: () => void;
@@ -82,10 +83,23 @@ export function MainMenu({
 	onArchived: () => void;
 	onServices: () => void;
 	onCalendar: () => void;
+	onDelete: (conversation: UniversalConversation) => Promise<void>;
 }) {
 	const { serviceFor } = useMessagingServices();
 	const [error, setError] = useState<string>();
 	useScreenSoftkeys(onBack);
+
+	const remove = async () => {
+		if (!selected || !window.confirm(
+			`Delete “${selected.title}” from DumbTalk? It will disappear here on all devices. The chat and messages in WhatsApp, Beeper, or the other service will not be deleted.`,
+		)) return;
+		try {
+			await onDelete(selected);
+			onBack();
+		} catch (reason) {
+			setError(reason instanceof Error ? reason.message : 'Unable to remove chat from DumbTalk');
+		}
+	};
 
 	const update = (changes: { archived?: boolean; favourite?: boolean; muted?: boolean }) => {
 		if (!selected) return;
@@ -149,6 +163,15 @@ export function MainMenu({
 						>
 							<span class={styles.tileIcon}><AppIcon name="mute" /></span>
 							<span class={styles.tileLabel}>{selected.isMuted ? 'Unmute' : 'Mute'}</span>
+						</FocusButton>
+						<FocusButton
+							id="menu-delete-chat"
+							grid="chat-menu"
+							columns={2}
+							onClick={() => void remove()}
+						>
+							<span class={styles.tileIcon}><AppIcon name="delete" /></span>
+							<span class={styles.tileLabel}>Delete from DumbTalk</span>
 						</FocusButton>
 						<FocusButton
 							id="menu-archive"
