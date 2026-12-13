@@ -581,6 +581,18 @@ export class BeeperService {
       await this.request(`/v1/chats/${encodeURIComponent(input.chatId)}/read`, { method: "POST", body: JSON.stringify({}) });
       return json(res, 200, { read: true });
     }
+    if (url.pathname === "/api/services/beeper/conversation" && req.method === "POST") {
+      const input = await body(req);
+      const chatId = String(input.chatId || "").trim();
+      if (!chatId || chatId.length > 2048 || typeof input.archived !== "boolean") {
+        return json(res, 400, { error: "A chat and archive state are required" });
+      }
+      await this.request(`/v1/chats/${encodeURIComponent(chatId)}/archive`, {
+        method: "POST",
+        body: JSON.stringify({ archived: input.archived }),
+      });
+      return json(res, 200, { archived: input.archived });
+    }
     if (url.pathname === "/api/services/beeper/send" && req.method === "POST") {
       const input = await body(req);
       if (!input.chatId || typeof input.text !== "string" || !input.text.trim()) {
