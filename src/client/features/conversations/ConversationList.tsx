@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { api } from '../../api/client';
 import { readConversationPage, writeConversationPage } from '../../cache/snapshots';
 import { FocusButton } from '../../components/FocusButton';
 import { AppIcon } from '../../components/AppIcon';
@@ -37,8 +38,13 @@ export function ConversationList({ onOpen, onMenu, onArchived, archived = false 
 	const load = async () => {
 		try {
 			setError(undefined);
-			const pages = await Promise.all(services.map((service) => service.listConversations({ archived })));
-			const merged = sortConversations(pages.flatMap((page) => page.conversations));
+			const [pages, deleted] = await Promise.all([
+				Promise.all(services.map((service) => service.listConversations({ archived }))),
+				api<{ conversations: string[] }>('/api/conversations/deleted'),
+			]);
+			const deletedIds = new Set(deleted.conversations);
+			const merged = sortConversations(pages.flatMap((page) => page.conversations)
+				.filter((conversation) => !deletedIds.has(conversation.id)));
 			const count = pages.reduce((total, page) => total + page.archivedCount, 0);
 			const page = { conversations: merged, archivedCount: count };
 			setConversations(page.conversations);

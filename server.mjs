@@ -25,7 +25,7 @@ const invalidTokenAttempts = new Map();
 let messages = [];
 let appConfig = {};
 let widgetToken = process.env.WIDGET_TOKEN || "";
-let appState = { archived: [], favorites: [], muted: [], readThrough: {}, expirations: {}, localNicknames: {}, mindfulUsage: {}, selfProfileName: "", settings: { sendReadReceipts: true, sendTypingIndicators: true, linkPreviews: true, defaultExpiration: 0 } };
+let appState = { archived: [], favorites: [], muted: [], deletedConversations: [], readThrough: {}, expirations: {}, localNicknames: {}, mindfulUsage: {}, selfProfileName: "", settings: { sendReadReceipts: true, sendTypingIndicators: true, linkPreviews: true, defaultExpiration: 0 } };
 let signalProcess;
 let signalBinary = "/usr/local/bin/signal-cli";
 let signalFallback = signalBinary;
@@ -120,6 +120,7 @@ try {
   appState = { ...appState, ...JSON.parse(await readFile(join(APP_DIR, "state.json"), "utf8")) };
   appState.settings = { sendReadReceipts: true, sendTypingIndicators: true, linkPreviews: true, defaultExpiration: 0, ...(appState.settings || {}) };
   appState.localNicknames ||= {};
+  appState.deletedConversations ||= [];
   selfProfileName = appState.selfProfileName || "";
 } catch {}
 
@@ -1137,6 +1138,21 @@ async function api(req, res, url) {
       : { account, recipients: [input.target], stop: Boolean(input.stop) };
     if (appState.settings.sendTypingIndicators) await rpc("sendTyping", params);
     return json(res, 200, { ok: true });
+  }
+  if (url.pathname === "/api/conversations/deleted" && req.method === "GET") {
+    return json(res, 200, { conversations: appState.deletedConversations || [] });
+  }
+  if (url.pathname === "/api/conversation/delete" && req.method === "POST") {
+    const input = await body(req);
+    const id = String(input.conversationId || "");
+    if (id.length > 2048 || !/^(signal|telegram|whatsapp|beeper):.+/.test(id)) {
+      return json(res, 400, { error: "Invalid conversation" });
+    }
+    const deleted = new Set(appState.deletedConversations || []);
+    deleted.add(id);
+    appState.deletedConversations = [...deleted];
+    await persistState();
+    return json(res, 200, { deleted: true });
   }
   if (url.pathname === "/api/conversation/archive" && req.method === "POST") {
     const input = await body(req);
