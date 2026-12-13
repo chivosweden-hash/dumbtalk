@@ -137,7 +137,13 @@ export const beeperService: MessagingService = {
   },
 
   async react() {},
-  async updateConversation() {},
+  async updateConversation(conversation, update) {
+    if (update.archived === undefined) return;
+    await api(`${ROOT}/conversation`, {
+      method: 'POST',
+      body: JSON.stringify({ chatId: chatId(conversation), archived: update.archived }),
+    });
+  },
   async searchMessages(): Promise<UniversalSearchResult[]> { return []; },
 
   createDirect(address, title): UniversalConversation {
