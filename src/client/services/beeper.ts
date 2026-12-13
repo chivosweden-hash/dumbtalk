@@ -138,10 +138,14 @@ export const beeperService: MessagingService = {
 
   async react() {},
   async updateConversation(conversation, update) {
-    if (update.archived === undefined) return;
+    const changes: { archived?: boolean; favourite?: boolean; muted?: boolean } = {};
+    if (update.archived !== undefined) changes.archived = update.archived;
+    if (update.favourite !== undefined) changes.favourite = update.favourite;
+    if (update.muted !== undefined) changes.muted = update.muted;
+    if (Object.keys(changes).length === 0) return;
     await api(`${ROOT}/conversation`, {
       method: 'POST',
-      body: JSON.stringify({ chatId: chatId(conversation), archived: update.archived }),
+      body: JSON.stringify({ chatId: chatId(conversation), ...changes }),
     });
   },
   async searchMessages(): Promise<UniversalSearchResult[]> { return []; },
@@ -219,7 +223,7 @@ export const beeperService: MessagingService = {
       attachments: true,
       forwarding: false,
       stickers: true,
-      muting: false,
+      muting: true,
     };
   },
 
