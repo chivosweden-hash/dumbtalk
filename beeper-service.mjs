@@ -244,7 +244,7 @@ export class BeeperService {
       title: chat.title || chat.network || "Chat",
       isNoteToSelf: false,
       isArchived: Boolean(chat.isArchived ?? chat.archived),
-      isFavourite: Boolean(chat.isFavorite ?? chat.isFavourite ?? chat.favorite),
+      isFavourite: Boolean(chat.isFavorite ?? chat.isFavourite ?? chat.favorite ?? chat.isPinned ?? chat.pinned),
       isMuted: Boolean(chat.isMuted ?? chat.muted),
       unreadCount: Number(chat.unreadCount || 0),
       typingNames: [],
@@ -584,14 +584,28 @@ export class BeeperService {
     if (url.pathname === "/api/services/beeper/conversation" && req.method === "POST") {
       const input = await body(req);
       const chatId = String(input.chatId || "").trim();
-      if (!chatId || chatId.length > 2048 || typeof input.archived !== "boolean") {
-        return json(res, 400, { error: "A chat and archive state are required" });
+      const hasArchive = typeof input.archived === "boolean";
+      const hasFavourite = typeof input.favourite === "boolean";
+      const hasMute = typeof input.muted === "boolean";
+      if (!chatId || chatId.length > 2048 || (!hasArchive && !hasFavourite && !hasMute)) {
+        return json(res, 400, { error: "A chat and at least one chat change are required" });
       }
-      await this.request(`/v1/chats/${encodeURIComponent(chatId)}/archive`, {
-        method: "POST",
-        body: JSON.stringify({ archived: input.archived }),
-      });
-      return json(res, 200, { archived: input.archived });
+      if (hasArchive) {
+        await this.request(`/v1/chats/${encodeURIComponent(chatId)}/archive`, {
+          method: "POST",
+          body: JSON.stringify({ archived: input.archived }),
+        });
+      }
+      const fields = {};
+      if (hasFavourite) fields.isPinned = input.favourite;
+      if (hasMute) fields.isMuted = input.muted;
+      if (Object.keys(fields).length) {
+        await this.request(`/v1/chats/${encodeURIComponent(chatId)}`, {
+          method: "PATCH",
+          body: JSON.stringify(fields),
+        });
+      }
+      return json(res, 200, { archived: input.archived, favourite: input.favourite, muted: input.muted });
     }
     if (url.pathname === "/api/services/beeper/send" && req.method === "POST") {
       const input = await body(req);
