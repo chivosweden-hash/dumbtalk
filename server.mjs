@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { receiveLivskoll, readLivskoll } from "./livskoll-server.mjs";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, extname, join, normalize } from "node:path";
@@ -785,6 +786,7 @@ async function getCalendarData() {
 }
 
 async function api(req, res, url) {
+  if (url.pathname === "/api/livskoll/snapshot") return receiveLivskoll(req, res, DATA_DIR);
   if (url.pathname.startsWith("/api/setup/")) return setup(req, res, url);
   if (!tokenMatches(req)) {
     if (!allowInvalidTokenAttempt(req)) await new Promise(resolve => setTimeout(resolve, 250));
@@ -792,6 +794,8 @@ async function api(req, res, url) {
     return json(res, 404, { error: "Not found" });
   }
   if (req.method !== "GET" && !requireSameOrigin(req)) return json(res, 403, { error: "Origin rejected" });
+
+  if (url.pathname === "/api/livskoll/overview" && req.method === "GET") return readLivskoll(res, DATA_DIR);
 
   if (url.pathname === "/api/calendar" && req.method === "GET") {
     try { return json(res, 200, await getCalendarData()); }
