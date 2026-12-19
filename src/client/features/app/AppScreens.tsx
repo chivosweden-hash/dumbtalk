@@ -73,6 +73,7 @@ export function MainMenu({
 	onArchived,
 	onServices,
 	onCalendar,
+	onLivskoll,
 	onDelete,
 }: BackProps & {
 	selected?: UniversalConversation;
@@ -83,6 +84,7 @@ export function MainMenu({
 	onArchived: () => void;
 	onServices: () => void;
 	onCalendar: () => void;
+	onLivskoll: () => void;
 	onDelete: (conversation: UniversalConversation) => Promise<void>;
 }) {
 	const { serviceFor } = useMessagingServices();
@@ -136,6 +138,10 @@ export function MainMenu({
 				<FocusButton id="menu-services" grid="main-menu" columns={2} onClick={onServices}>
 					<span class={styles.tileIcon}><AppIcon name="services" /></span>
 					<span class={styles.tileLabel}>Services</span>
+				</FocusButton>
+				<FocusButton id="menu-livskoll" grid="main-menu" columns={2} onClick={onLivskoll}>
+					<span class={styles.tileIcon}><AppIcon name="star" /></span>
+					<span class={styles.tileLabel}>Livskoll</span>
 				</FocusButton>
 				<FocusButton id="menu-calendar" grid="main-menu" columns={2} onClick={onCalendar}>
 					<span class={styles.tileIcon}><AppIcon name="calendar" /></span>
