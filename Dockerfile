@@ -54,6 +54,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev && npm cache clean --force
 COPY server.mjs ./
+COPY livskoll-server.mjs ./
 COPY push-service.mjs ./
 COPY telegram-service.mjs ./
 COPY whatsapp-service.mjs ./
