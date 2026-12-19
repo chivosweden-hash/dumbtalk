@@ -11,6 +11,7 @@ import {
 } from './features/app/AppScreens';
 import { ConversationList } from './features/conversations/ConversationList';
 import { CalendarScreen } from './features/calendar/CalendarScreen';
+import { LivskollScreen } from './features/livskoll/LivskollScreen';
 import { ServicesScreen } from './features/services/ServicesScreen';
 import { FocusProvider, useFocusManager } from './platform/Focus';
 import { SoftkeyProvider, useSoftkeys } from './platform/Softkeys';
@@ -66,6 +67,7 @@ type Screen =
 	| { name: 'settings' }
 	| { name: 'services' }
 	| { name: 'calendar' }
+	| { name: 'livskoll' }
 	| { name: 'onboarding' }
 	| { name: 'chat'; conversation: UniversalConversation; result?: UniversalSearchResult };
 
@@ -114,6 +116,10 @@ function UnifiedApp() {
 		return () => window.removeEventListener('dumbtalk-resume', report);
 	}, [screen]);
 
+	if (screen.name === 'livskoll') {
+		return <LivskollScreen onBack={() => setScreen({ name: 'conversations', archived: false })} />;
+	}
+
 	if (screen.name === 'calendar') {
 		return <CalendarScreen onBack={() => setScreen({ name: 'conversations', archived: false })} />;
 	}
@@ -147,6 +153,7 @@ function UnifiedApp() {
 				onArchived={() => setScreen({ name: 'conversations', archived: true })}
 				onServices={() => setScreen({ name: 'services' })}
 				onCalendar={() => setScreen({ name: 'calendar' })}
+				onLivskoll={() => setScreen({ name: 'livskoll' })}
 				onDelete={async (conversation) => {
 					await api('/api/conversation/delete', {
 						method: 'POST',
