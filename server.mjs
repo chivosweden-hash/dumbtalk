@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { receiveLivskoll, readLivskoll } from "./livskoll-server.mjs";
+import { receiveLivskoll, readLivskoll, enqueueLivskoll } from "./livskoll-server.mjs";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, extname, join, normalize } from "node:path";
@@ -796,6 +796,7 @@ async function api(req, res, url) {
   if (req.method !== "GET" && !requireSameOrigin(req)) return json(res, 403, { error: "Origin rejected" });
 
   if (url.pathname === "/api/livskoll/overview" && req.method === "GET") return readLivskoll(res, DATA_DIR);
+  if (url.pathname === "/api/livskoll/action" && req.method === "POST") return enqueueLivskoll(req, res, DATA_DIR);
 
   if (url.pathname === "/api/calendar" && req.method === "GET") {
     try { return json(res, 200, await getCalendarData()); }
